@@ -1,0 +1,21 @@
+{
+  "name": "rust-convert",
+  "description": "Assess any codebase for Rust portability, separate convertible hot paths from host-only layers, prevent test assertion weakening, and verify ports with a privacy-preserving 3-loop differential oracle.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Tran Hoai Phu",
+    "url": "https://github.com/TranHoaiPhu"
+  },
+  "homepage": "https://github.com/TranHoaiPhu/rust-convert",
+  "repository": "https://github.com/TranHoaiPhu/rust-convert",
+  "license": "MIT",
+  "keywords": [
+    "rust",
+    "rust-migration",
+    "python-to-rust",
+    "typescript-to-rust",
+    "ffi",
+    "differential-testing",
+    "shadow-traffic"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "rust-convert",
+  "description": "Assess any codebase for Rust portability, separate convertible hot paths from host-only layers, prevent test assertion weakening, and verify ports with a privacy-preserving 3-loop differential oracle.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Tran Hoai Phu"
+  }
+}

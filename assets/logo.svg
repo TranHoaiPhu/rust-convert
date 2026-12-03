@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="rust-convert logo">
+  <defs>
+    <linearGradient id="rcBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#1f2937"/>
+    </linearGradient>
+    <linearGradient id="rcAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="24" fill="url(#rcBg)"/>
+  <circle cx="64" cy="64" r="42" fill="none" stroke="url(#rcAccent)" stroke-width="6" stroke-dasharray="12 6"/>
+  <path d="M40 48h26c10 0 16 5 16 14 0 7-4 12-11 13l13 17H71L60 76H51v16H40V48zm11 10v10h13c4 0 7-2 7-5s-3-5-7-5H51z" fill="#f8fafc"/>
+  <path d="M84 36l14 10-14 10v-6H66v-8h18v-6z" fill="url(#rcAccent)"/>
+</svg>

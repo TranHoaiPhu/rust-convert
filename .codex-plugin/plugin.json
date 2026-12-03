@@ -1,0 +1,42 @@
+{
+  "name": "rust-convert",
+  "version": "1.0.0",
+  "description": "Assess any codebase for Rust portability, separate convertible hot paths from host-only layers, prevent test assertion weakening, and verify ports with a privacy-preserving 3-loop differential oracle.",
+  "author": {
+    "name": "Tran Hoai Phu",
+    "url": "https://github.com/TranHoaiPhu"
+  },
+  "homepage": "https://github.com/TranHoaiPhu/rust-convert",
+  "repository": "https://github.com/TranHoaiPhu/rust-convert",
+  "license": "MIT",
+  "keywords": [
+    "rust",
+    "rust-migration",
+    "python-to-rust",
+    "typescript-to-rust",
+    "ffi",
+    "differential-testing"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Rust Convert",
+    "shortDescription": "Honest polyglot Rust triage, FFI boundary planning, anti-test-weakening guard, and 3-loop differential oracle",
+    "longDescription": "rust-convert pairs a zero-dependency Node.js CLI with disciplined systems-engineering skills for coding agents. It separates genuine Rust hot paths from host-only UI/ORM/compiled kernels, flags chatty per-token FFI anti-patterns and semantic byte traps, blocks test assertion weakening, and runs privacy-preserving differential oracles.",
+    "developerName": "Tran Hoai Phu",
+    "category": "Developer Tools",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/TranHoaiPhu/rust-convert",
+    "supportURL": "https://github.com/TranHoaiPhu/rust-convert/issues",
+    "termsOfServiceURL": "https://github.com/TranHoaiPhu/rust-convert/blob/main/LICENSE",
+    "defaultPrompt": [
+      "Assess this codebase with rust-convert and give an honest Keep-vs-Port breakdown with FFI boundary advice.",
+      "Draft a wave-ordered Rust migration plan with crate mappings and 3-loop verification gates.",
+      "Lock test assertions and verify behavioral parity with a redacted byte-level differential oracle."
+    ]
+  }
+}
