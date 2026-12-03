@@ -1,0 +1,16 @@
+export { assessRepository } from "./analyzer/assess.js";
+export { DEPENDENCY_CRATE_MAP, LANGUAGE_SPECS, detectLanguageForFile } from "./analyzer/languages.js";
+export { TRAP_RULES, scanFileTraps } from "./analyzer/traps.js";
+export { buildMigrationPlan } from "./planner/migration-plan.js";
+export { getGuardLockPath, lockGuard, verifyGuard } from "./guard/test-guard.js";
+export { classifyByteDiff, loadCasesJsonl, runCliOracle, runHttpOracle, splitCommand } from "./oracle/diff-oracle.js";
+export { addMemoryRule, formatMemoryForHook, listMemoryRules, removeMemoryRule } from "./memory/ledger.js";
+export { HARNESS_TARGETS, installSkills, listBundledSkills } from "./installer/harnesses.js";
+export { validatePluginRepository } from "./validator/plugin-check.js";
+export {
+  formatAssessTerminal,
+  formatGuardTerminal,
+  formatOracleTerminal,
+  formatPlanMarkdown,
+} from "./reporters/formatters.js";
+export { TOOL_NAME, VERSION } from "./constants.js";
