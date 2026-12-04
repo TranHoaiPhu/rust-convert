@@ -1,32 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" role="img" aria-label="rust-convert banner">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="rcBannerBg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0b1120"/>
       <stop offset="55%" stop-color="#111827"/>
       <stop offset="100%" stop-color="#1e293b"/>
     </linearGradient>
-    <linearGradient id="rust" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#ea580c"/>
-      <stop offset="100%" stop-color="#f59e0b"/>
-    </linearGradient>
+    <clipPath id="rcBannerUpper">
+      <path d="M19 153 64.5 23Q66 19 70 19H135.5
+               Q138.5 19 140.5 21.5L171 52Q174 55 171.5 59L157.5 85
+               Q153.5 92.8 146 92.8H132L138.8 61.5
+               Q140 55 133.6 55H95.6L57.1 153Z"/>
+    </clipPath>
   </defs>
-  <rect width="960" height="260" rx="18" fill="url(#bg)"/>
-  <g transform="translate(56, 66)">
-    <rect width="128" height="128" rx="24" fill="#172033" stroke="#334155" stroke-width="2"/>
-    <circle cx="64" cy="64" r="42" fill="none" stroke="url(#rust)" stroke-width="6" stroke-dasharray="12 6"/>
-    <path d="M40 48h26c10 0 16 5 16 14 0 7-4 12-11 13l13 17H71L60 76H51v16H40V48zm11 10v10h13c4 0 7-2 7-5s-3-5-7-5H51z" fill="#f8fafc"/>
-    <path d="M84 36l14 10-14 10v-6H66v-8h18v-6z" fill="url(#rust)"/>
+  <rect width="960" height="260" rx="18" fill="url(#rcBannerBg)"/>
+  <g transform="translate(52, 58)">
+    <rect width="144" height="144" rx="26" fill="#151e30" stroke="#2c3a52" stroke-width="1.5"/>
+    <g transform="translate(12, 16) scale(0.60)">
+      <g transform="translate(4 14)">
+        <g clip-path="url(#rcBannerUpper)">
+          <path fill="#DC8621" d="M17 17H176V155H17Z"/>
+          <path fill="#FCC154" d="M104 17H176V61L164 75Z"/>
+        </g>
+        <path fill="#BE6427" d="M85.5 100.1H119.5
+                                 Q127.5 100.1 133 106L171.7 149.8
+                                 Q174.4 153 170.8 153H117.6
+                                 L83.4 104.3Q80.3 100.1 85.5 100.1Z"/>
+      </g>
+    </g>
   </g>
-  <text x="218" y="114" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="48" font-weight="800" letter-spacing="-0.5">rust-convert</text>
-  <text x="218" y="152" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="20">Honest Polyglot Rust Triage · 3-Loop Differential Oracle · Anti-Test-Weakening Gate</text>
-  <g transform="translate(218, 174)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600">
-    <rect x="0" y="0" width="136" height="30" rx="8" fill="#ea580c" fill-opacity="0.18" stroke="#ea580c"/>
-    <text x="68" y="20" text-anchor="middle" fill="#fdba74">Keep-vs-Port Gate</text>
-    <rect x="148" y="0" width="160" height="30" rx="8" fill="#0f766e" fill-opacity="0.22" stroke="#14b8a6"/>
-    <text x="228" y="20" text-anchor="middle" fill="#99f6e4">Redacted Byte Oracle</text>
-    <rect x="320" y="0" width="164" height="30" rx="8" fill="#1d4ed8" fill-opacity="0.22" stroke="#60a5fa"/>
-    <text x="402" y="20" text-anchor="middle" fill="#bfdbfe">Assertion Guard Lock</text>
-    <rect x="496" y="0" width="140" height="30" rx="8" fill="#334155" fill-opacity="0.45" stroke="#94a3b8"/>
-    <text x="566" y="20" text-anchor="middle" fill="#e2e8f0">0 Dependencies</text>
+  <text x="228" y="112" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="48" font-weight="800" letter-spacing="-0.6">rust-convert</text>
+  <text x="228" y="148" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19">Polyglot Rust Triage · Anti-Test-Weakening Guard · 3-Loop Differential Oracle</text>
+  <g transform="translate(228, 172)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600">
+    <rect x="0" y="0" width="144" height="30" rx="8" fill="#DC8621" fill-opacity="0.18" stroke="#DC8621"/>
+    <text x="72" y="20" text-anchor="middle" fill="#FCC154">Keep-vs-Port Gate</text>
+    <rect x="156" y="0" width="160" height="30" rx="8" fill="#0f766e" fill-opacity="0.22" stroke="#14b8a6"/>
+    <text x="236" y="20" text-anchor="middle" fill="#99f6e4">Redacted Byte Oracle</text>
+    <rect x="328" y="0" width="166" height="30" rx="8" fill="#1d4ed8" fill-opacity="0.22" stroke="#60a5fa"/>
+    <text x="411" y="20" text-anchor="middle" fill="#bfdbfe">Assertion Guard Lock</text>
+    <rect x="506" y="0" width="136" height="30" rx="8" fill="#334155" fill-opacity="0.45" stroke="#94a3b8"/>
+    <text x="574" y="20" text-anchor="middle" fill="#e2e8f0">0 Dependencies</text>
   </g>
 </svg>

@@ -1,16 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="rust-convert logo">
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <title>rust-convert</title>
   <defs>
-    <linearGradient id="rcBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#111827"/>
-      <stop offset="100%" stop-color="#1f2937"/>
-    </linearGradient>
-    <linearGradient id="rcAccent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ea580c"/>
-      <stop offset="100%" stop-color="#f59e0b"/>
-    </linearGradient>
+    <clipPath id="rust-convert-upper-body">
+      <path d="M19 153 64.5 23Q66 19 70 19H135.5
+               Q138.5 19 140.5 21.5L171 52Q174 55 171.5 59L157.5 85
+               Q153.5 92.8 146 92.8H132L138.8 61.5
+               Q140 55 133.6 55H95.6L57.1 153Z"/>
+    </clipPath>
   </defs>
-  <rect width="128" height="128" rx="24" fill="url(#rcBg)"/>
-  <circle cx="64" cy="64" r="42" fill="none" stroke="url(#rcAccent)" stroke-width="6" stroke-dasharray="12 6"/>
-  <path d="M40 48h26c10 0 16 5 16 14 0 7-4 12-11 13l13 17H71L60 76H51v16H40V48zm11 10v10h13c4 0 7-2 7-5s-3-5-7-5H51z" fill="#f8fafc"/>
-  <path d="M84 36l14 10-14 10v-6H66v-8h18v-6z" fill="url(#rcAccent)"/>
+  <g transform="translate(4 14)">
+    <g clip-path="url(#rust-convert-upper-body)">
+      <path fill="#DC8621" d="M17 17H176V155H17Z"/>
+      <path fill="#FCC154" d="M104 17H176V61L164 75Z"/>
+    </g>
+    <path fill="#BE6427" d="M85.5 100.1H119.5
+                             Q127.5 100.1 133 106L171.7 149.8
+                             Q174.4 153 170.8 153H117.6
+                             L83.4 104.3Q80.3 100.1 85.5 100.1Z"/>
+  </g>
 </svg>

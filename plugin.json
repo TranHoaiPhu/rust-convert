@@ -37,7 +37,7 @@
         "shortDescription": "Honest polyglot Rust triage, FFI boundary planning, anti-test-weakening guard, and 3-loop differential oracle",
         "longDescription": "rust-convert pairs a zero-dependency Node.js CLI with disciplined systems-engineering skills for coding agents. It classifies polyglot modules honestly into port-hot-path, port-batch-ffi, keep-in-host, and blocked, catches chatty per-token FFI traps and subtle byte mismatches (Python json.dumps ASCII escaping, floor division, UTF-16 indexing), blocks agents from weakening test assertions, and verifies behavioral parity via a zero-payload-read differential oracle.",
         "developerName": "Tran Hoai Phu",
-        "brandColor": "#EA580C",
+        "brandColor": "#DC8621",
         "category": "Developer Tools",
         "capabilities": [
           "Assess Python, JS/TS, Go, Java, Kotlin, C/C++, C#, Ruby, PHP, Swift, and PowerShell repositories for Rust portability",
@@ -53,8 +53,8 @@
         "websiteURL": "https://github.com/TranHoaiPhu/rust-convert",
         "supportURL": "https://github.com/TranHoaiPhu/rust-convert/issues",
         "termsOfServiceURL": "https://github.com/TranHoaiPhu/rust-convert/blob/main/LICENSE",
-        "composerIcon": "./assets/logo.svg",
-        "logo": "./assets/logo.svg"
+        "composerIcon": "./assets/logo-128.png",
+        "logo": "./assets/logo-512.png"
       }
     }
   }

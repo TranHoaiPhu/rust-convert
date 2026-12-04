@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" role="img" aria-label="rust-convert 4-stage migration workflow (light theme)">
+  <defs>
+    <marker id="arrowLight" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowAccentL" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC8621"/>
+    </marker>
+  </defs>
+  <rect width="960" height="330" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <text x="32" y="38" fill="#0f172a" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700">How rust-convert prevents failed Rust rewrites</text>
+  <text x="32" y="57" fill="#475569" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.5">Measure portability honestly, freeze test rigor before porting, verify byte-level parity across 3 loops, and cut over behind a kill switch.</text>
+
+  <!-- Stage 1 -->
+  <g transform="translate(32, 82)">
+    <rect width="204" height="148" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect width="204" height="30" rx="12" fill="#DC8621" fill-opacity="0.12"/>
+    <text x="14" y="20" fill="#BE6427" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">1. TRIAGE &amp; PLAN</text>
+    <text x="14" y="52" fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">rust-convert assess .</text>
+    <text x="14" y="74" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• port-hot-path / batch-ffi</text>
+    <text x="14" y="92" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• keep-in-host (UI/ORM/ML)</text>
+    <text x="14" y="110" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• Tarjan SCC + 17 rules</text>
+    <text x="14" y="132" fill="#BE6427" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="600">Hard Gate: User scope sign-off</text>
+  </g>
+
+  <line x1="236" y1="156" x2="262" y2="156" stroke="#64748b" stroke-width="2" marker-end="url(#arrowLight)"/>
+
+  <!-- Stage 2 -->
+  <g transform="translate(264, 82)">
+    <rect width="204" height="148" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect width="204" height="30" rx="12" fill="#2563eb" fill-opacity="0.10"/>
+    <text x="14" y="20" fill="#1d4ed8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">2. LOCK TESTS</text>
+    <text x="14" y="52" fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">rust-convert guard lock</text>
+    <text x="14" y="74" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• Hash test &amp; golden files</text>
+    <text x="14" y="92" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• Count strict vs weak asserts</text>
+    <text x="14" y="110" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• Anchor to git HEAD / ref</text>
+    <text x="14" y="132" fill="#1d4ed8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="600">Blocks assert_eq! → is_ok()</text>
+  </g>
+
+  <line x1="468" y1="156" x2="494" y2="156" stroke="#64748b" stroke-width="2" marker-end="url(#arrowLight)"/>
+
+  <!-- Stage 3 -->
+  <g transform="translate(496, 82)">
+    <rect width="204" height="148" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect width="204" height="30" rx="12" fill="#0d9488" fill-opacity="0.11"/>
+    <text x="14" y="20" fill="#0f766e" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">3. 3-LOOP ORACLE</text>
+    <text x="14" y="52" fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">rust-convert oracle</text>
+    <text x="14" y="74" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• Loop 1: Local byte sandbox</text>
+    <text x="14" y="92" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• Loop 2: HTTP shadow --redact</text>
+    <text x="14" y="110" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• Exact JSON/int64/UTF-8 diff</text>
+    <text x="14" y="132" fill="#0f766e" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="600">Fix largest cluster first</text>
+  </g>
+
+  <line x1="700" y1="156" x2="726" y2="156" stroke="#64748b" stroke-width="2" marker-end="url(#arrowLight)"/>
+
+  <!-- Stage 4 -->
+  <g transform="translate(728, 82)">
+    <rect width="200" height="148" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect width="200" height="30" rx="12" fill="#16a34a" fill-opacity="0.11"/>
+    <text x="14" y="20" fill="#15803d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">4. SAFE CUTOVER</text>
+    <text x="14" y="52" fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">guard verify --against</text>
+    <text x="14" y="74" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• 0 test/fixture violations</text>
+    <text x="14" y="92" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• End-to-end bench w/ FFI</text>
+    <text x="14" y="110" fill="#334155" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• RUST_CONVERT_MODE switch</text>
+    <text x="14" y="132" fill="#15803d" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="600">Zero-downtime rollback ready</text>
+  </g>
+
+  <!-- Loop 3 Memory feedback bar -->
+  <path d="M 598 230 L 598 274 L 134 274 L 134 236" fill="none" stroke="#DC8621" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowAccentL)"/>
+  <rect x="215" y="256" width="530" height="44" rx="10" fill="#fff7ed" stroke="#DC8621" stroke-width="1.5"/>
+  <text x="480" y="275" text-anchor="middle" fill="#9a3412" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">LOOP 3 MEMORY: rust-convert memory add → .rust-convert/RULES.md</text>
+  <text x="480" y="292" text-anchor="middle" fill="#7c2d12" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Permanent invariants auto-injected on SessionStart across Claude Code, Cursor &amp; Pi</text>
+</svg>

@@ -70,6 +70,11 @@
     "oracle-testing",
     "migration-planner",
     "strangler-fig",
+    "rust-port",
+    "code-migration",
+    "legacy-migration",
+    "test-integrity",
+    "ai-agent",
     "cursor-plugin",
     "codex-plugin",
     "gemini-cli",
@@ -77,6 +82,10 @@
     "opencode",
     "github-copilot"
   ],
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/TranHoaiPhu"
+  },
   "author": {
     "name": "Tran Hoai Phu",
     "url": "https://github.com/TranHoaiPhu"
@@ -101,6 +110,6 @@
       "./commands"
     ],
     "changelogPath": "./CHANGELOG.md",
-    "image": "https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/banner.svg"
+    "image": "https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/logo-512.png"
   }
 }

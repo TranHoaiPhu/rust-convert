@@ -10,13 +10,16 @@
 
 <p align="center">
   <a href="https://github.com/TranHoaiPhu/rust-convert/actions/workflows/ci.yml"><img src="https://github.com/TranHoaiPhu/rust-convert/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://www.npmjs.com/package/rust-convert"><img src="https://img.shields.io/npm/v/rust-convert?color=ea580c" alt="npm version" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ea580c" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D20-ea580c" alt="Node.js >= 20" />
-  <img src="https://img.shields.io/badge/dependencies-0-ea580c" alt="Zero Dependencies" />
+  <a href="https://www.npmjs.com/package/rust-convert"><img src="https://img.shields.io/npm/v/rust-convert?color=DC8621" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/rust-convert"><img src="https://img.shields.io/npm/dm/rust-convert?color=DC8621&label=npm%20downloads" alt="npm downloads" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-DC8621" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D20-DC8621" alt="Node.js >= 20" />
+  <img src="https://img.shields.io/badge/dependencies-0-DC8621" alt="Zero Dependencies" />
+  <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/sponsor-GitHub_Sponsors-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" /></a>
 </p>
 
 <p align="center">
+  <a href="#how-it-works">How It Works</a> &ensp;&middot;&ensp;
   <a href="#install">Install</a> &ensp;&middot;&ensp;
   <a href="#cli-quickstart">CLI Quickstart</a> &ensp;&middot;&ensp;
   <a href="#3-loop-verification-architecture">3-Loop Verification</a> &ensp;&middot;&ensp;
@@ -39,6 +42,24 @@ Porting Python, TypeScript, Go, Java, Ruby, PHP, C#, or C/C++ code to Rust usual
 - **`assess`:** Classifies every module into `port-hot-path`, `port-batch-ffi`, `keep-in-host`, or `blocked` with `file:line` evidence, Tarjan SCC cycle detection, and 17 detection rules. Running `assess .` on `rust-convert` itself returns `do-not-convert`.
 - **`guard`:** Locks test file hashes, strict vs. weak assertion counts (comment-aware, balanced-paren parser catching commented assertions, `.is_ok(), true` laundering, tautologies, `#[cfg(any())]`, `xfail`/`skipif`/`.only`), and streaming golden fixture SHA-256 hashes (unlimited size, binary-safe, CRLF-normalized for cross-OS CI). Supports `--against <git-ref>` so re-locking cannot hide test edits in CI.
 - **`oracle` + `memory`:** Compares legacy baseline vs. Rust candidate (CLI or HTTP with manual redirects and header checks) using an exact JSON tokenizer (preserving int64 and `1.0` vs. `1` lexemes), byte-level `firstDiffByte` fingerprinting, `--redact` privacy mode (salted hashes, redacted JSON keys, no raw payload excerpts), and a Loop-3 rule ledger injected into future sessions.
+
+---
+
+## How It Works
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/workflow-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/workflow-light.svg" />
+    <img src="assets/workflow-light.svg" alt="rust-convert 4-stage workflow: Triage and Plan, Lock Tests, 3-Loop Differential Oracle with Memory Ledger, Safe Cutover" width="880" />
+  </picture>
+</p>
+
+Paste into your coding agent (Claude Code, Pi, Antigravity, Codex, Cursor, or Gemini CLI) to run an honest triage before writing any Rust:
+
+```text
+Run `npx rust-convert assess .` and `npx rust-convert plan .`. Tell me honestly which modules should move to Rust, which must stay in the host language, and lock tests with `npx rust-convert guard lock .` before writing any Rust code.
+```
 
 ---
 
@@ -218,6 +239,10 @@ jobs:
       - name: Verify zero assertion weakening or fixture tampering
         run: npx rust-convert@1 guard verify . --against origin/main
 ```
+
+## Sponsor
+
+`rust-convert` is free, zero-dependency, and MIT-licensed. If it saved your team from a bad rewrite or caught a production parity regression, consider sponsoring ongoing maintenance on [GitHub Sponsors](https://github.com/sponsors/TranHoaiPhu).
 
 ## Acknowledgments
 

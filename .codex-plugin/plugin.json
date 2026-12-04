@@ -24,8 +24,8 @@
     "longDescription": "rust-convert pairs a zero-dependency Node.js CLI with disciplined systems-engineering skills for coding agents. It separates genuine Rust hot paths from host-only UI/ORM/compiled kernels, flags chatty per-token FFI anti-patterns and semantic byte traps, blocks test assertion weakening, and runs privacy-preserving differential oracles.",
     "developerName": "Tran Hoai Phu",
     "category": "Developer Tools",
-    "composerIcon": "./assets/logo.svg",
-    "logo": "./assets/logo.svg",
+    "composerIcon": "./assets/logo-128.png",
+    "logo": "./assets/logo-512.png",
     "capabilities": [
       "Read",
       "Write"
