@@ -10,6 +10,11 @@ export function formatAssessTerminal(report) {
     `Files: ${report.summary.sourceFiles} source, ${report.summary.testFiles} test, ${report.summary.uiFiles} UI | ${report.summary.totalLoc} LOC`,
   ];
 
+  if (report.warnings && report.warnings.length > 0) {
+    for (const w of report.warnings) {
+      lines.push(`WARNING: ${w}`);
+    }
+  }
   if (report.startHere.length > 0) {
     lines.push(`Start here: ${report.startHere.join(", ")}`);
   }
@@ -36,7 +41,7 @@ export function formatAssessTerminal(report) {
   }
 
   if (report.traps.length > 0) {
-    lines.push("", "Semantic & FFI Parity Traps:");
+    lines.push("", "Detected Rules & Parity Traps:");
     for (const trap of report.traps) {
       lines.push(`  [${trap.severity.toUpperCase()}] ${trap.id} (${trap.occurrences} hit(s)) - ${trap.title}`);
     }
@@ -58,7 +63,7 @@ export function formatPlanMarkdown(plan) {
     "",
     `- **Target:** \`${plan.target}\``,
     `- **Overall Verdict:** \`${plan.recommendation}\``,
-    `- **Strategy:** \`${plan.strategy.mode}\` — ${plan.strategy.summary}`,
+    `- **Strategy:** \`${plan.strategy.mode}\` - ${plan.strategy.summary}`,
     `- **Cutover Pattern:** ${plan.strategy.cutoverPattern}`,
     `- **Units:** ${plan.summary.units} total (\`${plan.summary.portHotPath}\` port-hot-path, \`${plan.summary.portBatchFfi}\` port-batch-ffi, \`${plan.summary.keepInHost}\` keep-in-host, \`${plan.summary.blocked}\` blocked)`,
     "",
@@ -107,7 +112,7 @@ export function formatPlanMarkdown(plan) {
     lines.push("_None._", "");
   } else {
     for (const u of plan.blocked) {
-      lines.push(`- **\`${u.id}\`** (${u.language}, ${u.loc} LOC): ${u.reasons.join(" ")} — ${u.advice}`);
+      lines.push(`- **\`${u.id}\`** (${u.language}, ${u.loc} LOC): ${u.reasons.join(" ")} - ${u.advice}`);
     }
     lines.push("");
   }
@@ -115,9 +120,9 @@ export function formatPlanMarkdown(plan) {
   lines.push(
     "## 3-Loop Differential Verification Architecture",
     "",
-    `1. **Loop 1 — Inner Sandbox (<1s):** ${plan.threeLoopVerification.loop1InnerSandbox}`,
-    `2. **Loop 2 — Outer Shadow Traffic (Zero-Prompt-Read):** ${plan.threeLoopVerification.loop2OuterShadow}`,
-    `3. **Loop 3 — Memory Ledger:** ${plan.threeLoopVerification.loop3MemoryLedger}`,
+    `1. **Loop 1 - Inner Sandbox (<1s):** ${plan.threeLoopVerification.loop1InnerSandbox}`,
+    `2. **Loop 2 - Outer Shadow Traffic (Redacted):** ${plan.threeLoopVerification.loop2OuterShadow}`,
+    `3. **Loop 3 - Memory Ledger:** ${plan.threeLoopVerification.loop3MemoryLedger}`,
     ""
   );
 
@@ -141,6 +146,9 @@ export function formatGuardTerminal(report) {
     `Status: ${report.ok ? "PASS" : "FAIL"} (${report.violations.length} violation(s))`,
     `Checked: ${report.checkedTestFiles} test file(s), ${report.checkedFixtures} golden fixture(s)`,
   ];
+  if (report.lockPath) {
+    lines.push(`Baseline: ${report.lockPath}`);
+  }
   if (report.violations.length > 0) {
     lines.push("", "Violations:");
     for (const v of report.violations) {
@@ -156,7 +164,7 @@ export function formatOracleTerminal(report) {
   const lines = [
     `rust-convert oracle (${report.mode}${report.redacted ? ", REDACTED" : ""}) v${VERSION}`,
     `Result: ${report.ok ? "PASS" : "FAIL"} | Parity: ${report.matchedCases}/${report.totalCases} (${report.parityPct}%)`,
-    `Timing: baseline=${report.timing.baselineTotalMs}ms | candidate=${report.timing.candidateTotalMs}ms${report.timing.speedupRatio ? ` | speedup=${report.timing.speedupRatio}x` : ""}`,
+    `Timing: baseline median=${report.timing.baselineMedianMs}ms (total ${report.timing.baselineTotalMs}ms) | candidate median=${report.timing.candidateMedianMs}ms (total ${report.timing.candidateTotalMs}ms)${report.timing.speedupRatio ? ` | ratio=${report.timing.speedupRatio}x` : ""}`,
   ];
 
   if (report.distinctDifferences.length > 0) {

@@ -1,0 +1,2 @@
+# Exclude standalone demo fixture when assessing rust-convert itself.
+examples/

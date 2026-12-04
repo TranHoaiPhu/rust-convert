@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { SEVERITIES, VERDICTS } from "../constants.js";
-import { readTextSafe, walkRepository } from "../utils/fs-walk.js";
+import { readTextSafe, walkRepositoryWithMeta } from "../utils/fs-walk.js";
+import { stripCodeNoise } from "../utils/lexer.js";
 import {
   DEPENDENCY_CRATE_MAP,
   LANGUAGE_SPECS,
@@ -11,12 +12,28 @@ import {
 } from "./languages.js";
 import { scanFileTraps } from "./traps.js";
 
-const LOOP_RE = /\b(?:for|while|loop)\b|\.(?:map|reduce|filter|forEach|flatMap)\s*\(/g;
-const COMPUTE_RE = /\b(?:parse|tokenize|lex|encode|decode|compress|decompress|hash|digest|encrypt|decrypt|serialize|deserialize|regex|match|search|sort|rank|score|validate|format|render|stream|chunk|buffer|bytes|bytearray|Uint8Array|Buffer\.from|DataView)\b/gi;
-const FUNC_RE = /(?:^\s*(?:async\s+)?def\s+\w+|^\s*(?:export\s+)?(?:async\s+)?function\s+\w+|^\s*(?:public|private|protected|internal|static)?\s*(?:async\s+)?[\w<>[\]]+\s+\w+\s*\([^;]*\)\s*\{|^\s*func\s+(?:\([^)]*\)\s*)?\w+|^\s*(?:pub\s+)?(?:async\s+)?fn\s+\w+)/gm;
-const IO_GLUE_RE = /\b(?:fetch|axios|requests\.|httpx\.|router\.(?:get|post|put|delete)|@app\.(?:get|post|put|delete|route)|app\.(?:get|post|put|delete)|SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET)\b/gi;
+const LOOP_RE = /\b(?:for|while|loop)\b/g;
 
-function extractManifestDeps(rootDir, files) {
+/**
+ * Genuine host-language CPU/numeric/binary/parsing compute primitives (excludes common CLI/CRUD
+ * identifiers and already-native OpenSSL/hashlib wrapper property names like `sha256:`).
+ */
+const COMPUTE_PRIMITIVE_RE =
+  /(?:>>>|<<|>>|\^=|\|=|&=|\b(?:Uint8Array|Uint16Array|Uint32Array|Int32Array|Float32Array|Float64Array|DataView|ArrayBuffer|bytearray|memoryview|struct\.(?:pack|unpack)|crc32|tokenize|lexer|parse_frame|decode_varint|charCodeAt|codePointAt|encode_utf16)\b|(?:\b(?:math|Math)\.(?:sin|cos|tan|exp|log|sqrt|pow|atan2|hypot)\s*\())/g;
+
+const PY_FLOOR_COMPUTE_RE = /[^/:]\/\/[^=]/g;
+
+const FUNC_RE =
+  /(?:^\s*(?:async\s+)?def\s+\w+|^\s*(?:export\s+)?(?:async\s+)?function\s+\w+|^\s*(?:public|private|protected|internal|static)?\s*(?:async\s+)?[\w<>[\]]+\s+\w+\s*\([^;]*\)\s*\{|^\s*func\s+(?:\([^)]*\)\s*)?\w+|^\s*(?:pub\s+)?(?:async\s+)?fn\s+\w+)/gm;
+
+/**
+ * I/O, CLI orchestration, filesystem, subprocess, and plugin-glue signals that indicate
+ * work dominated by syscalls/IPC rather than host CPU computation.
+ */
+const IO_ORCHESTRATION_RE =
+  /\b(?:fs\.(?:readFileSync|writeFileSync|readdirSync|statSync|mkdirSync|copyFileSync|existsSync|rmSync|openSync|readSync|closeSync)|spawnSync|spawn|execFile|process\.argv|process\.stdout|process\.stderr|os\.tmpdir|os\.homedir|registerTool|registerCommand|fetch\s*\(|axios\.|requests\.|httpx\.|router\.(?:get|post|put|delete)|@app\.(?:get|post|put|delete|route)|app\.(?:get|post|put|delete)|SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET)\b/g;
+
+function extractManifestDeps(files) {
   const deps = new Map();
   const addDep = (name, source) => {
     const key = name.trim().toLowerCase().replace(/^@[^/]+\//, "");
@@ -131,7 +148,7 @@ function extractFileImports(content, langId) {
         continue;
       }
       if (target.startsWith(".")) {
-        internal.push(target);
+        internal.push({ spec: target, langId });
       } else {
         external.push(target.split(".")[0]);
       }
@@ -140,7 +157,7 @@ function extractFileImports(content, langId) {
     for (const match of content.matchAll(/(?:import\s+[\s\S]*?\s+from\s+|import\s+|require\s*\(\s*)["']([^"']+)["']/g)) {
       const spec = match[1];
       if (spec.startsWith(".")) {
-        internal.push(spec);
+        internal.push({ spec, langId });
       } else if (!spec.startsWith("node:")) {
         external.push(spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
       }
@@ -155,7 +172,7 @@ function extractFileImports(content, langId) {
   } else if (langId === "ruby") {
     for (const match of content.matchAll(/^\s*require(?:_relative)?\s+["']([^"']+)["']/gm)) {
       if (match[0].includes("require_relative")) {
-        internal.push(match[1]);
+        internal.push({ spec: match[1], langId });
       } else {
         external.push(match[1].split("/")[0]);
       }
@@ -164,15 +181,44 @@ function extractFileImports(content, langId) {
   return { internal, external };
 }
 
-function deriveUnitId(relPath) {
+/**
+ * Identify top-level package roots (e.g. Python `mypkg/core`, `mypkg/util` when `mypkg` holds subpackages)
+ * so flat-layout Python repositories keep wave granularity instead of collapsing into one unit.
+ */
+function detectTopLevelPackageRoots(files) {
+  const subdirsPerTop = new Map();
+  const hasInitPy = new Set();
+
+  for (const file of files) {
+    const parts = file.relPath.split("/");
+    if (parts.length >= 2 && parts[1] === "__init__.py") {
+      hasInitPy.add(parts[0]);
+    }
+    if (parts.length >= 3) {
+      const lang = detectLanguageForFile(file.relPath);
+      if (lang && lang !== "ui" && !isTestFile(file.relPath, lang)) {
+        const set = subdirsPerTop.get(parts[0]) || new Set();
+        set.add(parts[1]);
+        subdirsPerTop.set(parts[0], set);
+      }
+    }
+  }
+
+  const roots = new Set(["src", "lib", "app", "pkg", "internal", "packages", "services", "modules"]);
+  for (const [topDir, subs] of subdirsPerTop.entries()) {
+    if (hasInitPy.has(topDir) || subs.size >= 2) {
+      roots.add(topDir);
+    }
+  }
+  return roots;
+}
+
+function deriveUnitId(relPath, packageRoots) {
   const parts = relPath.split("/");
   if (parts.length === 1) {
     return relPath;
   }
-  if (["src", "lib", "app", "pkg", "internal", "packages", "services", "modules"].includes(parts[0])) {
-    if (parts.length === 2) {
-      return `${parts[0]}/${parts[1]}`;
-    }
+  if (packageRoots.has(parts[0])) {
     if (parts[0] === "packages" && parts.length >= 4) {
       return parts.slice(0, 3).join("/");
     }
@@ -181,16 +227,59 @@ function deriveUnitId(relPath) {
   return parts[0];
 }
 
-function computeTopologicalWaves(units) {
+function buildStemIndex(fileToUnit) {
+  const index = new Map();
+  const add = (key, unitId) => {
+    if (!index.has(key)) {
+      index.set(key, unitId);
+    }
+  };
+  for (const [relPath, unitId] of fileToUnit.entries()) {
+    add(relPath, unitId);
+    const stem = relPath.replace(/\.[^/.]+$/, "");
+    add(stem, unitId);
+    const base = path.posix.basename(stem);
+    if (base === "index" || base === "__init__") {
+      add(path.posix.dirname(relPath), unitId);
+    }
+    // Support NodeNext ESM imports like `./foo.js` -> `foo.ts`
+    if (/\.[cm]?tsx?$/.test(relPath)) {
+      add(`${stem}.js`, unitId);
+      add(`${stem}.mjs`, unitId);
+      add(`${stem}.cjs`, unitId);
+    }
+  }
+  return index;
+}
+
+function resolveImportCandidate(fromRelPath, spec, langId) {
+  const fromDir = path.posix.dirname(fromRelPath);
+  if (langId === "python") {
+    const dotMatch = /^\.+/.exec(spec);
+    const dotCount = dotMatch ? dotMatch[0].length : 0;
+    const remainder = spec.slice(dotCount).replace(/\./g, "/");
+    const up = dotCount > 1 ? "../".repeat(dotCount - 1) : "./";
+    return path.posix.normalize(path.posix.join(fromDir, `${up}${remainder}`));
+  }
+  const normalized = path.posix.normalize(path.posix.join(fromDir, spec));
+  return normalized.replace(/\.[cm]?js$/, "");
+}
+
+/**
+ * Compute strongly connected components (Tarjan's algorithm) and topological waves.
+ * Only nodes inside an SCC of size > 1 (or self-loop) are marked cyclic; downstream nodes
+ * that merely depend on a cycle are NOT falsely labeled cyclic.
+ */
+function computeTopologicalWavesAndCycles(units) {
   const byId = new Map(units.map((u) => [u.id, u]));
-  const inDegree = new Map();
+  const adj = new Map();
   const dependents = new Map();
 
   for (const unit of units) {
-    const validDeps = unit.internalDeps.filter((d) => d !== unit.id && byId.has(d));
-    unit.internalDeps = [...new Set(validDeps)].sort();
-    inDegree.set(unit.id, unit.internalDeps.length);
-    for (const dep of unit.internalDeps) {
+    const validDeps = [...new Set(unit.internalDeps.filter((d) => d !== unit.id && byId.has(d)))].sort();
+    unit.internalDeps = validDeps;
+    adj.set(unit.id, validDeps);
+    for (const dep of validDeps) {
       const list = dependents.get(dep) || [];
       list.push(unit.id);
       dependents.set(dep, list);
@@ -201,36 +290,93 @@ function computeTopologicalWaves(units) {
     unit.fanIn = (dependents.get(unit.id) || []).length;
   }
 
-  const waveMap = new Map();
-  let frontier = units.filter((u) => (inDegree.get(u.id) || 0) === 0).map((u) => u.id).sort();
-  let wave = 1;
+  // Tarjan SCC
+  let nextIndex = 0;
+  const indices = new Map();
+  const lowlink = new Map();
+  const onStack = new Set();
+  const stack = [];
+  const sccs = [];
 
-  while (frontier.length > 0) {
-    const next = [];
-    for (const id of frontier) {
-      waveMap.set(id, wave);
-      for (const dependentId of dependents.get(id) || []) {
-        const remaining = (inDegree.get(dependentId) || 1) - 1;
-        inDegree.set(dependentId, remaining);
-        if (remaining === 0) {
-          next.push(dependentId);
-        }
+  function strongConnect(v) {
+    indices.set(v, nextIndex);
+    lowlink.set(v, nextIndex);
+    nextIndex += 1;
+    stack.push(v);
+    onStack.add(v);
+
+    for (const w of adj.get(v) || []) {
+      if (!indices.has(w)) {
+        strongConnect(w);
+        lowlink.set(v, Math.min(lowlink.get(v), lowlink.get(w)));
+      } else if (onStack.has(w)) {
+        lowlink.set(v, Math.min(lowlink.get(v), indices.get(w)));
       }
     }
-    frontier = [...new Set(next)].sort();
-    wave += 1;
+
+    if (lowlink.get(v) === indices.get(v)) {
+      const comp = [];
+      while (true) {
+        const w = stack.pop();
+        onStack.delete(w);
+        comp.push(w);
+        if (w === v) {
+          break;
+        }
+      }
+      sccs.push(comp);
+    }
   }
 
-  const cyclicIds = new Set();
   for (const unit of units) {
-    if (!waveMap.has(unit.id)) {
-      cyclicIds.add(unit.id);
-      unit.wave = wave;
-      unit.inCycle = true;
-    } else {
-      unit.wave = waveMap.get(unit.id);
-      unit.inCycle = false;
+    if (!indices.has(unit.id)) {
+      strongConnect(unit.id);
     }
+  }
+
+  const nodeToScc = new Map();
+  const cyclicIds = new Set();
+  sccs.forEach((comp, sccId) => {
+    for (const id of comp) {
+      nodeToScc.set(id, sccId);
+      if (comp.length > 1) {
+        cyclicIds.add(id);
+      }
+    }
+  });
+
+  // Compute DAG wave level over condensed SCC graph: wave(u) = 1 + max(wave(dep)) for cross-SCC deps.
+  const sccDeps = new Map();
+  for (let i = 0; i < sccs.length; i += 1) {
+    sccDeps.set(i, new Set());
+  }
+  for (const unit of units) {
+    const srcScc = nodeToScc.get(unit.id);
+    for (const dep of unit.internalDeps) {
+      const dstScc = nodeToScc.get(dep);
+      if (srcScc !== dstScc) {
+        sccDeps.get(srcScc).add(dstScc);
+      }
+    }
+  }
+
+  const sccWave = new Map();
+  function resolveSccWave(sccId) {
+    if (sccWave.has(sccId)) {
+      return sccWave.get(sccId);
+    }
+    let maxDep = 0;
+    for (const depScc of sccDeps.get(sccId) || []) {
+      maxDep = Math.max(maxDep, resolveSccWave(depScc));
+    }
+    const w = maxDep + 1;
+    sccWave.set(sccId, w);
+    return w;
+  }
+
+  for (const unit of units) {
+    unit.wave = resolveSccWave(nodeToScc.get(unit.id));
+    unit.inCycle = cyclicIds.has(unit.id);
   }
 
   return [...cyclicIds].sort();
@@ -277,7 +423,7 @@ function classifyUnit(unit, manifestDepsMap) {
   }
 
   if (hasDynamicCode) {
-    reasons.push("Uses dynamic code execution or runtime monkeypatching (eval/exec/reflection).");
+    reasons.push("Uses dynamic code execution or runtime evaluation (eval/exec/new Function/importlib).");
     return {
       verdict: VERDICTS.BLOCKED,
       portabilityScore: 15,
@@ -288,7 +434,7 @@ function classifyUnit(unit, manifestDepsMap) {
     };
   }
 
-  if (hasAlreadyCompiled && unit.computeDensity < 4.0) {
+  if (hasAlreadyCompiled && unit.computeDensity < 5.0) {
     reasons.push("Already executes compiled native kernels (Numba/Cython/PyTorch/JAX/NumPy C-ops); Rust speedup is usually negligible.");
     return {
       verdict: VERDICTS.KEEP_IN_HOST,
@@ -300,7 +446,7 @@ function classifyUnit(unit, manifestDepsMap) {
     };
   }
 
-  if (blockedDeps.length > 0 && unit.computeDensity < 3.0) {
+  if (blockedDeps.length > 0 && unit.computeDensity < 4.0) {
     reasons.push(`Tightly coupled to host-only framework/runtime dependency (${blockedDeps.join(", ")}).`);
     return {
       verdict: VERDICTS.KEEP_IN_HOST,
@@ -312,8 +458,8 @@ function classifyUnit(unit, manifestDepsMap) {
     };
   }
 
-  if (hasOrmGlue && unit.computeDensity < 2.5) {
-    reasons.push("I/O-bound ORM/CRUD glue spends wall time waiting on the database rather than host CPU.");
+  if (hasOrmGlue && unit.computeDensity < 3.5) {
+    reasons.push("I/O-bound ORM/CRUD glue waits on the database rather than host CPU.");
     return {
       verdict: VERDICTS.KEEP_IN_HOST,
       portabilityScore: 30,
@@ -324,15 +470,37 @@ function classifyUnit(unit, manifestDepsMap) {
     };
   }
 
-  if (unit.loc < 25 && unit.computeDensity < 2.0 && !hasFfiChatter) {
-    reasons.push(`Small low-compute module (${unit.loc} LOC); FFI marshalling cost would exceed runtime savings.`);
+  // CLI / filesystem / subprocess / plugin orchestration glue has poor Rust ROI without heavy compute.
+  if (unit.ioOrchestrationHits >= 3 && unit.ioOrchestrationHits >= unit.computePrimitives * 2) {
+    reasons.push(
+      `I/O and orchestration glue (${unit.ioOrchestrationHits} FS/process/plugin calls, ${unit.computePrimitives} compute primitive(s)); wall time is dominated by syscalls and host glue.`
+    );
+    return {
+      verdict: VERDICTS.KEEP_IN_HOST,
+      portabilityScore: 35,
+      priority: 10,
+      boundaryStrategy: "keep-in-host",
+      reasons,
+      boundaryAdvice: "Keep orchestration/CLI glue in the host language unless a profiler proves CPU saturation.",
+    };
+  }
+
+  // Minimum measurable compute floor: never recommend porting constants, tiny helpers, or plain text formatters.
+  const hasRealStreamingHotPath = hasFfiChatter && unit.loc >= 25 && unit.loops >= 2;
+  const hasRealCompute = unit.loc >= 25 && unit.loops >= 2 && unit.computePrimitives >= 2 && unit.computeDensity >= 3.0;
+  const hasBatchCompute = unit.loc >= 30 && unit.loops >= 1 && unit.computePrimitives >= 2 && unit.computeDensity >= 2.0;
+
+  if (!hasRealStreamingHotPath && !hasRealCompute && !hasBatchCompute) {
+    reasons.push(
+      `No measurable CPU-bound compute (${unit.loc} LOC, ${unit.loops} loop(s), ${unit.computePrimitives} compute primitive(s), density ${unit.computeDensity}); FFI/rewrite overhead outweighs benefit.`
+    );
     return {
       verdict: VERDICTS.KEEP_IN_HOST,
       portabilityScore: 40,
       priority: 10,
       boundaryStrategy: "keep-in-host",
       reasons,
-      boundaryAdvice: "Keep in host or fold into an enclosing hot-path service instead of creating a tiny FFI hop.",
+      boundaryAdvice: "Keep in host language. Profile under a realistic workload before proposing a Rust port.",
     };
   }
 
@@ -357,19 +525,19 @@ function classifyUnit(unit, manifestDepsMap) {
       100,
       Math.round(
         portabilityScore * 0.45 +
-          Math.min(unit.computeDensity * 8, 35) +
+          Math.min(unit.computeDensity * 7, 35) +
           (unit.directTests > 0 ? 12 : 0) +
-          (hasFfiChatter ? 10 : 0)
+          (hasRealStreamingHotPath ? 10 : 0)
       )
     )
   );
 
-  if (hasFfiChatter || unit.computeDensity >= 3.5 || unit.inCycle) {
-    if (hasFfiChatter) {
-      reasons.push("Contains per-token/per-item streaming loops where fine-grained FFI crossings destroy latency.");
+  if (hasRealStreamingHotPath || unit.inCycle || (unit.loc >= 120 && unit.computeDensity >= 10.0)) {
+    if (hasRealStreamingHotPath) {
+      reasons.push("Contains per-token/per-item streaming loops where fine-grained FFI crossings degrade throughput and TTFT.");
     }
-    if (unit.computeDensity >= 3.5) {
-      reasons.push(`High compute/parsing density (${unit.computeDensity.toFixed(1)} ops per 100 LOC) makes Rust CPU/RAM gains substantial.`);
+    if (unit.computeDensity >= 6.0) {
+      reasons.push(`High compute/parsing density (${unit.computeDensity.toFixed(1)} per 100 LOC) makes Rust CPU/RAM gains substantial.`);
     }
     if (unit.inCycle) {
       reasons.push("Part of a circular internal dependency cluster; migrate the coupled path together.");
@@ -384,15 +552,15 @@ function classifyUnit(unit, manifestDepsMap) {
       boundaryStrategy: spec ? `full-hot-path (${spec.wholeAppMode})` : "full-hot-path",
       reasons,
       boundaryAdvice:
-        "Migrate the full hot path (input -> processing -> output) behind a strangler front-door or coarse boundary. Never cross FFI per token/chunk.",
+        "Migrate the cohesive hot path (input -> processing -> output) behind a strangler front-door or coarse boundary. Never cross FFI per token/chunk.",
     };
   }
 
   reasons.push(
-    `Bounded compute/data module (${unit.loc} LOC, density ${unit.computeDensity.toFixed(1)}) suitable for batched or coarse-grained FFI.`
+    `Bounded compute module (${unit.loc} LOC, ${unit.loops} loops, ${unit.computePrimitives} compute primitives, density ${unit.computeDensity.toFixed(1)}) suitable for batched or coarse-grained FFI.`
   );
   if (highTraps.length > 0) {
-    reasons.push(`Must lock oracle cases for ${highTraps.map((t) => t.id).join(", ")}.`);
+    reasons.push(`Lock oracle cases for ${highTraps.map((t) => t.id).join(", ")}.`);
   }
   return {
     verdict: VERDICTS.PORT_BATCH_FFI,
@@ -411,9 +579,15 @@ function classifyUnit(unit, manifestDepsMap) {
 export function assessRepository(rootDir, options = {}) {
   const started = Date.now();
   const root = path.resolve(rootDir);
-  const allFiles = walkRepository(root, options);
-  const manifestDeps = extractManifestDeps(root, allFiles);
+  const { files: allFiles, truncated, maxFiles } = walkRepositoryWithMeta(root, options);
+  const warnings = [];
+  if (truncated) {
+    warnings.push(`File walk hit maxFiles limit (${maxFiles}); assessment is partial. Pass a narrower directory or raise maxFiles.`);
+  }
+
+  const manifestDeps = extractManifestDeps(allFiles);
   const manifestDepsMap = new Map(manifestDeps.map((d) => [d.name.toLowerCase(), d]));
+  const packageRoots = detectTopLevelPackageRoots(allFiles);
 
   const unitBuckets = new Map();
   const testFileContents = [];
@@ -456,7 +630,7 @@ export function assessRepository(rootDir, options = {}) {
       languageCounts.set(langId, (languageCounts.get(langId) || 0) + 1);
     }
 
-    const unitId = deriveUnitId(file.relPath);
+    const unitId = deriveUnitId(file.relPath, packageRoots);
     fileToUnit.set(file.relPath, unitId);
 
     let bucket = unitBuckets.get(unitId);
@@ -468,8 +642,8 @@ export function assessRepository(rootDir, options = {}) {
         loc: 0,
         functions: 0,
         loops: 0,
-        computeHits: 0,
-        ioGlueHits: 0,
+        computePrimitives: 0,
+        ioOrchestrationHits: 0,
         uiFiles: 0,
         trapsById: new Map(),
         rawInternalImports: [],
@@ -486,10 +660,14 @@ export function assessRepository(rootDir, options = {}) {
     }
 
     if (langId !== "ui" && langId !== "rust") {
-      bucket.loops += (content.match(LOOP_RE) || []).length;
-      bucket.computeHits += (content.match(COMPUTE_RE) || []).length;
-      bucket.functions += (content.match(FUNC_RE) || []).length;
-      bucket.ioGlueHits += (content.match(IO_GLUE_RE) || []).length;
+      const codeOnly = stripCodeNoise(content, langId, { stripStrings: true });
+      bucket.loops += (codeOnly.match(LOOP_RE) || []).length;
+      bucket.computePrimitives += (codeOnly.match(COMPUTE_PRIMITIVE_RE) || []).length;
+      if (langId === "python") {
+        bucket.computePrimitives += (codeOnly.match(PY_FLOOR_COMPUTE_RE) || []).length;
+      }
+      bucket.functions += (codeOnly.match(FUNC_RE) || []).length;
+      bucket.ioOrchestrationHits += (codeOnly.match(IO_ORCHESTRATION_RE) || []).length;
 
       const traps = scanFileTraps(content, langId, file.relPath);
       for (const trap of traps) {
@@ -508,7 +686,7 @@ export function assessRepository(rootDir, options = {}) {
 
       const imports = extractFileImports(content, langId);
       for (const relImp of imports.internal) {
-        bucket.rawInternalImports.push({ from: file.relPath, spec: relImp });
+        bucket.rawInternalImports.push({ from: file.relPath, spec: relImp.spec, langId: relImp.langId });
       }
       for (const extDep of imports.external) {
         bucket.externalDeps.add(extDep);
@@ -516,7 +694,9 @@ export function assessRepository(rootDir, options = {}) {
     }
   }
 
-  // Resolve internal unit-to-unit dependencies.
+  // Build O(1) lookup index from file paths / stems to owning units.
+  const stemIndex = buildStemIndex(fileToUnit);
+
   const units = [];
   for (const bucket of unitBuckets.values()) {
     let dominantLang = "unknown";
@@ -530,18 +710,16 @@ export function assessRepository(rootDir, options = {}) {
 
     const internalDeps = new Set();
     for (const imp of bucket.rawInternalImports) {
-      const fromDir = path.posix.dirname(imp.from);
-      const cleaned = imp.spec.replace(/^\.+/, (dots) => "../".repeat(Math.max(0, dots.length - 1))).replace(/\./g, "/");
-      const candidatePath = path.posix.normalize(path.posix.join(fromDir, imp.spec.startsWith(".") && imp.spec.includes("/") ? imp.spec : cleaned));
-      for (const [knownFile, targetUnit] of fileToUnit.entries()) {
-        const stem = knownFile.replace(/\.[^/.]+$/, "");
-        if (targetUnit !== bucket.id && (knownFile === candidatePath || stem === candidatePath || stem.startsWith(`${candidatePath}/`))) {
-          internalDeps.add(targetUnit);
-        }
+      const candidate = resolveImportCandidate(imp.from, imp.spec, imp.langId);
+      const targetUnit =
+        stemIndex.get(candidate) ||
+        stemIndex.get(`${candidate}/index`) ||
+        stemIndex.get(`${candidate}/__init__`);
+      if (targetUnit && targetUnit !== bucket.id) {
+        internalDeps.add(targetUnit);
       }
     }
 
-    // Count test files referencing this unit's basename or folder.
     const unitTail = bucket.id.split("/").pop().replace(/\.[^/.]+$/, "");
     let directTests = 0;
     if (unitTail.length >= 2) {
@@ -554,7 +732,7 @@ export function assessRepository(rootDir, options = {}) {
     }
 
     const computeDensity = bucket.loc > 0
-      ? Number((((bucket.loops * 1.8 + bucket.computeHits * 0.7) / bucket.loc) * 100).toFixed(2))
+      ? Number((((bucket.loops * 1.5 + bucket.computePrimitives * 2.2) / bucket.loc) * 100).toFixed(2))
       : 0;
 
     const traps = [...bucket.trapsById.values()].sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
@@ -565,9 +743,11 @@ export function assessRepository(rootDir, options = {}) {
       files: bucket.files.sort(),
       loc: bucket.loc,
       functions: bucket.functions,
+      loops: bucket.loops,
+      computePrimitives: bucket.computePrimitives,
+      ioOrchestrationHits: bucket.ioOrchestrationHits,
       uiFiles: bucket.uiFiles,
       computeDensity,
-      ioGlueHits: bucket.ioGlueHits,
       directTests,
       internalDeps: [...internalDeps].sort(),
       externalDeps: [...bucket.externalDeps].sort(),
@@ -578,7 +758,7 @@ export function assessRepository(rootDir, options = {}) {
     });
   }
 
-  const cycles = computeTopologicalWaves(units);
+  const cycles = computeTopologicalWavesAndCycles(units);
 
   for (const unit of units) {
     const decision = classifyUnit(unit, manifestDepsMap);
@@ -637,6 +817,8 @@ export function assessRepository(rootDir, options = {}) {
     schema: "rust-convert/assess@1",
     target: root,
     elapsedMs: Date.now() - started,
+    truncated,
+    warnings,
     recommendation,
     languages: detectedLanguages,
     summary: {
