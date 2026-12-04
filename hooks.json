@@ -1,0 +1,11 @@
+{
+  "rust-convert-session": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/session-context.js",
+        "timeout": 10
+      }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 ---
 name: semantic-parity-auditor
 description: Read-only engineering reviewer hunting silent byte-level, numeric, Unicode, ordering, and error-type mismatches between a host codebase and its Rust port.
-tools: Read, Grep, Glob
+tools: [Read, Grep, Glob]
 ---
 
 # Semantic Parity Auditor (Fresh-Eyes Reviewer)

@@ -1,7 +1,7 @@
 ---
 name: portability-skeptic
 description: Read-only engineering reviewer that challenges every proposed Rust migration to eliminate low-ROI rewrites and chatty FFI boundaries.
-tools: Read, Grep, Glob
+tools: [Read, Grep, Glob]
 ---
 
 # Portability Skeptic (Fresh-Eyes Reviewer)

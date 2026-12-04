@@ -19,8 +19,7 @@
   "suggestedPrompts": [
     "Assess this repository with rust-convert and tell me honestly which modules should move to Rust and which should stay in the host language.",
     "Draft a wave-ordered Rust migration plan with FFI boundary economics, crate substitutions, and a Keep-in-Host ledger.",
-    "Lock our test assertions before porting and set up a redacted byte-level differential oracle between our baseline and Rust candidate.",
-    "Audit our Rust port diff for weakened assertions, JSON ASCII escaping traps, or chatty per-item FFI overhead before cutover."
+    "Lock our test assertions before porting and verify byte-level parity with a redacted differential oracle."
   ],
   "author": {
     "name": "Tran Hoai Phu",

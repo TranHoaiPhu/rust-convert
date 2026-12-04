@@ -71,6 +71,7 @@ test("Loop-3 memory ledger persists monotonically, rejects non-strings, and Sess
     // 2. Cursor schema (CURSOR_PLUGIN_ROOT set without CLAUDE_PLUGIN_ROOT)
     const cursorEnv = { ...process.env, CURSOR_PLUGIN_ROOT: REPO_ROOT };
     delete cursorEnv.CLAUDE_PLUGIN_ROOT;
+    delete cursorEnv.PLUGIN_ROOT;
     const cursorProc = spawnSync(process.execPath, [HOOK_SCRIPT], {
       cwd: dir,
       env: cursorEnv,
@@ -80,6 +81,37 @@ test("Loop-3 memory ledger persists monotonically, rejects non-strings, and Sess
     assert.equal(cursorProc.status, 0);
     const cursorPayload = JSON.parse(cursorProc.stdout);
     assert.match(cursorPayload.additional_context, /MEM-001/);
+
+    // 2b. Antigravity schema (PLUGIN_ROOT set + workspace cwd passed on stdin)
+    const agyEnv = { ...process.env, PLUGIN_ROOT: REPO_ROOT };
+    delete agyEnv.CLAUDE_PLUGIN_ROOT;
+    delete agyEnv.CURSOR_PLUGIN_ROOT;
+    const agyProc = spawnSync(process.execPath, [HOOK_SCRIPT], {
+      cwd: REPO_ROOT,
+      input: JSON.stringify({ cwd: dir, hookEventName: "SessionStart" }),
+      env: agyEnv,
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    assert.equal(agyProc.status, 0);
+    const agyPayload = JSON.parse(agyProc.stdout);
+    assert.match(agyPayload.injectSteps?.[0]?.systemMessage?.systemMessage || "", /MEM-001/);
+
+    // Antigravity returns silent {} on unrelated workspaces with no .rust-convert state
+    const cleanDir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-clean-ws-"));
+    try {
+      const agyQuiet = spawnSync(process.execPath, [HOOK_SCRIPT], {
+        cwd: REPO_ROOT,
+        input: JSON.stringify({ cwd: cleanDir, hookEventName: "SessionStart" }),
+        env: agyEnv,
+        encoding: "utf8",
+        windowsHide: true,
+      });
+      assert.equal(agyQuiet.status, 0);
+      assert.deepEqual(JSON.parse(agyQuiet.stdout), {});
+    } finally {
+      fs.rmSync(cleanDir, { recursive: true, force: true });
+    }
 
     // 3. Corrupted memory.json must NEVER crash the hook
     fs.writeFileSync(path.join(dir, ".rust-convert", "memory.json"), "{corrupt json", "utf8");

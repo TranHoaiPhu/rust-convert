@@ -25,6 +25,7 @@
     "commands/",
     "rules/",
     "hooks/",
+    "hooks.json",
     "assets/",
     "docs/",
     "plugin.json",

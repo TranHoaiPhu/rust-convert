@@ -1,7 +1,7 @@
 ---
 name: test-integrity-reviewer
 description: Read-only auditor verifying that a Rust migration diff did not weaken assertions, drop or skip tests, edit golden fixtures, or hardcode fixture answers.
-tools: Read, Grep, Glob
+tools: [Read, Grep, Glob]
 ---
 
 # Test Integrity Reviewer (Fresh-Eyes Reviewer)
