@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -124,6 +124,48 @@ test("Loop-3 memory ledger persists monotonically, rejects non-strings, and Sess
     assert.equal(corruptProc.status, 0);
     const corruptPayload = JSON.parse(corruptProc.stdout);
     assert.match(corruptPayload.hookSpecificOutput.additionalContext, /could not be parsed/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("SessionStart hook does not hang when stdin pipe stays open without EOF", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-stdin-open-"));
+  try {
+    const claudeEnv = { ...process.env, CLAUDE_PLUGIN_ROOT: REPO_ROOT };
+    delete claudeEnv.CURSOR_PLUGIN_ROOT;
+    delete claudeEnv.PLUGIN_ROOT;
+
+    const result = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [HOOK_SCRIPT], {
+        cwd: dir,
+        env: claudeEnv,
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+      });
+      let stdout = "";
+      let stderr = "";
+      const guardTimer = setTimeout(() => {
+        child.kill();
+        reject(new Error("Hook hung when stdin remained open"));
+      }, 3000);
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk.toString("utf8");
+      });
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk.toString("utf8");
+      });
+      child.on("close", (code) => {
+        clearTimeout(guardTimer);
+        resolve({ code, stdout, stderr });
+      });
+      // Intentionally do NOT call child.stdin.end() to simulate hosts with an open pipe.
+    });
+
+    assert.equal(result.code, 0, result.stderr);
+    const payload = JSON.parse(result.stdout);
+    assert.equal(payload.hookSpecificOutput?.hookEventName, "SessionStart");
+    assert.match(payload.hookSpecificOutput.additionalContext, /rust-convert is active/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

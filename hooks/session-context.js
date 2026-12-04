@@ -4,19 +4,62 @@ import process from "node:process";
 import { getGuardLockPath } from "../src/guard/integrity-guard.js";
 import { formatMemoryForHook } from "../src/memory/ledger.js";
 
-function readStdinJsonSafe() {
+function readStdinJsonSafe(timeoutMs = 150) {
   if (process.stdin.isTTY) {
-    return null;
+    return Promise.resolve(null);
   }
-  try {
-    const raw = fs.readFileSync(0, "utf8").trim();
-    if (!raw) {
-      return null;
+  return new Promise((resolve) => {
+    let settled = false;
+    let buffer = "";
+    const finish = (raw) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      process.stdin.removeListener("data", onData);
+      process.stdin.removeListener("end", onEnd);
+      process.stdin.removeListener("error", onError);
+      process.stdin.pause();
+      if (typeof process.stdin.unref === "function") {
+        process.stdin.unref();
+      }
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        resolve(null);
+        return;
+      }
+      try {
+        resolve(JSON.parse(trimmed));
+      } catch {
+        resolve(null);
+      }
+    };
+    const onData = (chunk) => {
+      buffer += chunk;
+      // Avoid hanging on callers that keep stdin open after sending one JSON object.
+      const trimmed = buffer.trim();
+      if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+        try {
+          JSON.parse(trimmed);
+          finish(trimmed);
+        } catch {
+          // Incomplete JSON object; wait for more chunks or timeout.
+        }
+      }
+    };
+    const onEnd = () => finish(buffer);
+    const onError = () => finish("");
+    const timer = setTimeout(() => finish(buffer), timeoutMs);
+    if (typeof timer.unref === "function") {
+      timer.unref();
     }
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", onData);
+    process.stdin.on("end", onEnd);
+    process.stdin.on("error", onError);
+    process.stdin.resume();
+  });
 }
 
 function resolveWorkspaceDir(stdinPayload) {
@@ -61,7 +104,7 @@ function buildContext(workspaceDir, { hasGuardLock, memoryNote }, includeBaseBan
   return parts.join(" ");
 }
 
-const stdinPayload = readStdinJsonSafe();
+const stdinPayload = await readStdinJsonSafe();
 const workspaceDir = resolveWorkspaceDir(stdinPayload);
 const state = inspectWorkspace(workspaceDir);
 
