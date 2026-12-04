@@ -1,6 +1,13 @@
-export const TOOL_NAME = "rust-convert";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf8"));
+
+export const TOOL_NAME = pkg.name;
 export const DISPLAY_NAME = "Rust Convert";
-export const VERSION = "1.0.0";
+export const VERSION = pkg.version;
 export const REPO_SLUG = "TranHoaiPhu/rust-convert";
 export const REPO_URL = `https://github.com/${REPO_SLUG}`;
 export const STATE_DIR = ".rust-convert";
@@ -22,22 +29,21 @@ export const SEVERITIES = Object.freeze({
   LOW: "low",
 });
 
-export const DEFAULT_IGNORE_DIRS = new Set([
+/**
+ * Directories ignored at any depth because they are always VCS metadata, caches, or third-party packages.
+ * Ambiguous names like "bin", "build", "out", "target", "dist" are handled contextually in fs-walk.js.
+ */
+export const ALWAYS_IGNORE_DIRS = new Set([
   ".git",
   ".hg",
   ".svn",
   ".rust-convert",
   "node_modules",
-  "target",
-  "dist",
-  "build",
-  "out",
   ".next",
   ".nuxt",
   ".svelte-kit",
   ".venv",
   "venv",
-  "env",
   "__pycache__",
   ".mypy_cache",
   ".pytest_cache",
@@ -45,8 +51,6 @@ export const DEFAULT_IGNORE_DIRS = new Set([
   ".tox",
   "vendor",
   "Pods",
-  "bin",
-  "obj",
   ".gradle",
   ".idea",
   ".vscode",
@@ -55,5 +59,7 @@ export const DEFAULT_IGNORE_DIRS = new Set([
   ".cache",
   "third_party",
 ]);
+
+export const DEFAULT_IGNORE_DIRS = ALWAYS_IGNORE_DIRS;
 
 export const MAX_SCAN_FILE_BYTES = 1024 * 1024;

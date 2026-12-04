@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_IGNORE_DIRS, MAX_SCAN_FILE_BYTES } from "../constants.js";
+import { ALWAYS_IGNORE_DIRS, MAX_SCAN_FILE_BYTES } from "../constants.js";
 
 function loadIgnorePatterns(rootDir) {
   const ignoreFile = path.join(rootDir, ".rustconvertignore");
@@ -35,12 +35,47 @@ function matchesIgnore(relPosix, patterns) {
   return false;
 }
 
+/**
+ * Determine whether a build-output directory name should be skipped contextually.
+ * Avoids skipping real source folders like `bin/cli.py` or `src/build/compiler.py`.
+ */
+function isContextualBuildArtifactDir(entryName, parentDir, depth) {
+  if (entryName === "target") {
+    return fs.existsSync(path.join(parentDir, "Cargo.toml")) || fs.existsSync(path.join(parentDir, "pom.xml"));
+  }
+  if (entryName === "obj") {
+    try {
+      return fs.readdirSync(parentDir).some((f) => f.endsWith(".csproj") || f.endsWith(".fsproj"));
+    } catch {
+      return false;
+    }
+  }
+  if (entryName === "bin") {
+    try {
+      return fs.readdirSync(parentDir).some((f) => f.endsWith(".csproj") || f.endsWith(".fsproj"));
+    } catch {
+      return false;
+    }
+  }
+  if (depth === 0 && (entryName === "dist" || entryName === "build" || entryName === "out")) {
+    // Only skip top-level dist/build/out when the repo has standard source/manifest roots alongside it.
+    return (
+      fs.existsSync(path.join(parentDir, "package.json")) ||
+      fs.existsSync(path.join(parentDir, "pyproject.toml")) ||
+      fs.existsSync(path.join(parentDir, "Cargo.toml")) ||
+      fs.existsSync(path.join(parentDir, "setup.py")) ||
+      fs.existsSync(path.join(parentDir, "Makefile"))
+    );
+  }
+  return false;
+}
+
 export function toPosixPath(filePath) {
   return filePath.split(path.sep).join("/");
 }
 
 export function isProbablyBinary(buffer) {
-  const limit = Math.min(buffer.length, 4096);
+  const limit = Math.min(buffer.length, 8192);
   for (let i = 0; i < limit; i += 1) {
     if (buffer[i] === 0) {
       return true;
@@ -62,9 +97,10 @@ export function readTextSafe(filePath, maxBytes = MAX_SCAN_FILE_BYTES) {
 }
 
 /**
- * Recursively walk a repository, honoring default build/vendor exclusions and .rustconvertignore.
+ * Recursively walk a repository, honoring contextual build-output exclusions and .rustconvertignore.
+ * Returns { files, truncated, maxFiles }.
  */
-export function walkRepository(rootDir, options = {}) {
+export function walkRepositoryWithMeta(rootDir, options = {}) {
   const root = path.resolve(rootDir);
   if (!fs.existsSync(root)) {
     throw new Error(`Target directory does not exist: ${root}`);
@@ -74,13 +110,15 @@ export function walkRepository(rootDir, options = {}) {
     throw new Error(`Target path is not a directory: ${root}`);
   }
 
-  const ignoreDirs = new Set([...DEFAULT_IGNORE_DIRS, ...(options.extraIgnoreDirs || [])]);
+  const ignoreDirs = new Set([...ALWAYS_IGNORE_DIRS, ...(options.extraIgnoreDirs || [])]);
   const ignorePatterns = loadIgnorePatterns(root);
   const maxFiles = options.maxFiles ?? 10000;
-  const results = [];
+  const files = [];
+  let truncated = false;
 
-  function visit(currentDir) {
-    if (results.length >= maxFiles) {
+  function visit(currentDir, depth) {
+    if (files.length >= maxFiles) {
+      truncated = true;
       return;
     }
     let entries;
@@ -92,7 +130,8 @@ export function walkRepository(rootDir, options = {}) {
     entries.sort((a, b) => a.name.localeCompare(b.name));
 
     for (const entry of entries) {
-      if (results.length >= maxFiles) {
+      if (files.length >= maxFiles) {
+        truncated = true;
         return;
       }
       const absPath = path.join(currentDir, entry.name);
@@ -102,19 +141,27 @@ export function walkRepository(rootDir, options = {}) {
         continue;
       }
       if (entry.isDirectory()) {
-        if (ignoreDirs.has(entry.name) || matchesIgnore(relPath, ignorePatterns)) {
+        if (
+          ignoreDirs.has(entry.name) ||
+          isContextualBuildArtifactDir(entry.name, currentDir, depth) ||
+          matchesIgnore(relPath, ignorePatterns)
+        ) {
           continue;
         }
-        visit(absPath);
+        visit(absPath, depth + 1);
       } else if (entry.isFile()) {
         if (matchesIgnore(relPath, ignorePatterns)) {
           continue;
         }
-        results.push({ absPath, relPath, name: entry.name });
+        files.push({ absPath, relPath, name: entry.name });
       }
     }
   }
 
-  visit(root);
-  return results;
+  visit(root, 0);
+  return { files, truncated, maxFiles };
+}
+
+export function walkRepository(rootDir, options = {}) {
+  return walkRepositoryWithMeta(rootDir, options).files;
 }
