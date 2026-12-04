@@ -5,7 +5,7 @@ description: Use when verifying behavioral parity between a legacy implementatio
 
 # 3-Loop Differential Oracle Verification
 
-Code generation is cheap; **verification is the real bottleneck**. Passing 98% of existing unit or integration tests routinely hides 70%+ behavioral divergence on real traffic. Use the original running system as your ground-truth oracle across three loops.
+Code generation is cheap; **verification is the real bottleneck**. Passing a high share of existing unit or integration tests can still hide widespread behavioral divergence on real traffic. Use the original running system as your ground-truth oracle across three loops.
 
 ## The 3-Loop Verification Protocol
 
@@ -37,7 +37,7 @@ npx rust-convert oracle --http \
   --redact
 ```
 
-- **Zero-Prompt-Read rule:** When inputs may contain customer, auth, or production payloads, ALWAYS pass `--redact`. Diagnose mismatches strictly from `firstDiffByte`, `baselineLen`, `candidateLen`, SHA-256 prefixes, `jsonPath` (keys only), and `diffClass`—never log or inspect raw sensitive payloads.
+- **Zero-Payload-Read rule:** When inputs may contain customer, auth, or production payloads, ALWAYS pass `--redact`. Diagnose mismatches strictly from `firstDiffByte`, `baselineLen`, `candidateLen`, salted SHA-256 prefixes, redacted `jsonPath` (`$.#k0`), and `diffClass` - never log or inspect raw sensitive payloads.
 - Run expensive upstream dependencies (models, external APIs) **once** and feed the captured output stream identically into both legacy and Rust paths so zero nondeterminism and zero double-billing occur.
 
 ### Loop 3 — Permanent Memory Ledger (Never Repeat a Bug Class)

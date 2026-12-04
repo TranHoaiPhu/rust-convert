@@ -2,7 +2,7 @@
 description: Assess a repository for Rust portability, FFI-boundary economics, and honest Keep-vs-Port verdicts.
 ---
 
-Load the `rust-convert-assess` skill and run `npx rust-convert assess .` on the target repository.
+Load the `rust-convert-assess` skill and run `npx rust-convert assess ${ARGUMENTS:-.}` on the target repository.
 
 Report:
 1. Overall recommendation (`full-hot-path-migration`, `selective-migration`, `do-not-convert`, or `already-rust`).

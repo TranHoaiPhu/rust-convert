@@ -4,11 +4,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import rustConvertPiExtension from "../extensions/pi-rust-convert.js";
 import { installSkills, listBundledSkills } from "../src/installer/harnesses.js";
 import { validatePluginRepository } from "../src/validator/plugin-check.js";
 
-const REPO_ROOT = path.resolve(".");
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLI_BIN = path.join(REPO_ROOT, "bin", "rust-convert.js");
 
 test("validatePluginRepository passes on rust-convert repo and catches manifest drift", () => {
@@ -38,7 +39,7 @@ test("validatePluginRepository passes on rust-convert repo and catches manifest 
   }
 });
 
-test("Pi extension registers 5 tools and 3 commands and executes them cleanly", async () => {
+test("Pi extension registers tools/commands, signals isError on gate/oracle failure, and blocks silent relock", async () => {
   const tools = new Map();
   const commands = new Map();
   const notifications = [];
@@ -71,12 +72,10 @@ test("Pi extension registers 5 tools and 3 commands and executes them cleanly", 
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rc-pi-"));
   try {
-    fs.mkdirSync(path.join(tmp, "src", "core"), { recursive: true });
-    fs.writeFileSync(
-      path.join(tmp, "src", "core", "calc.py"),
-      Array.from({ length: 30 }, (_, i) => `def fn_${i}(n):\n    return sum(range(n)) + ${i}`).join("\n"),
-      "utf8"
-    );
+    fs.mkdirSync(path.join(tmp, "tests"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "tests", "a.rs"), "#[test]\nfn t(){ assert_eq!(f(1), 2); }\n", "utf8");
+    const casesPath = path.join(tmp, "cases.jsonl");
+    fs.writeFileSync(casesPath, '{"id":"c1","args":[]}\n', "utf8");
 
     const ctx = {
       cwd: tmp,
@@ -96,8 +95,33 @@ test("Pi extension registers 5 tools and 3 commands and executes them cleanly", 
     const lockRes = await tools.get("rust_convert_guard").execute("t3", { action: "lock" }, null, null, ctx);
     assert.match(lockRes.content[0].text, /Locked guard baseline/);
 
-    const verifyRes = await tools.get("rust_convert_guard").execute("t4", { action: "verify" }, null, null, ctx);
-    assert.equal(verifyRes.details.ok, true);
+    // Non-interactive silent relock must be refused with isError: true
+    const relockRes = await tools.get("rust_convert_guard").execute("t3b", { action: "lock" }, null, null, ctx);
+    assert.equal(relockRes.isError, true);
+
+    const verifyOk = await tools.get("rust_convert_guard").execute("t4", { action: "verify" }, null, null, ctx);
+    assert.equal(verifyOk.isError, false);
+
+    // Weaken test and verify Pi tool returns isError: true
+    fs.writeFileSync(path.join(tmp, "tests", "a.rs"), "#[test]\nfn t(){ assert!(f(1).is_ok()); }\n", "utf8");
+    const verifyFail = await tools.get("rust_convert_guard").execute("t4b", { action: "verify" }, null, null, ctx);
+    assert.equal(verifyFail.isError, true);
+
+    // Oracle tool streams progress and returns isError: true on mismatch
+    const updates = [];
+    const oracleFail = await tools.get("rust_convert_oracle").execute(
+      "t4c",
+      {
+        baseline: `"${process.execPath}" -e "process.stdout.write('A')"`,
+        candidate: `"${process.execPath}" -e "process.stdout.write('B')"`,
+        casesPath: "cases.jsonl",
+      },
+      null,
+      (u) => updates.push(u),
+      ctx
+    );
+    assert.equal(oracleFail.isError, true);
+    assert.equal(updates.length, 1);
 
     const memAdd = await tools.get("rust_convert_memory").execute("t5", { action: "add", rule: "Keep UI in TS" }, null, null, ctx);
     assert.match(memAdd.content[0].text, /MEM-001/);
@@ -114,9 +138,12 @@ test("Pi extension registers 5 tools and 3 commands and executes them cleanly", 
   }
 });
 
-test("installSkills copies all bundled skills non-invasively for multiple harnesses", () => {
+test("installSkills copies all bundled skills and rejects prototype-chain agent keys and bad scopes", () => {
   const skills = listBundledSkills(REPO_ROOT);
   assert.equal(skills.length, 6);
+
+  assert.throws(() => installSkills({ agents: ["constructor"] }), /Unknown agent harness/);
+  assert.throws(() => installSkills({ agents: ["claude"], scope: "global" }), /Invalid scope/);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rc-install-"));
   try {
@@ -135,16 +162,37 @@ test("installSkills copies all bundled skills non-invasively for multiple harnes
   }
 });
 
-test("CLI binary runs --version, doctor, install --list, and exits cleanly", () => {
-  const ver = spawnSync(process.execPath, [CLI_BIN, "--version"], { encoding: "utf8" });
-  assert.equal(ver.status, 0);
-  assert.equal(ver.stdout.trim(), "1.0.0");
+test("CLI binary runs assess, plan, guard, doctor, install --list, and rejects invalid flag values", () => {
+  const runCli = (...args) =>
+    spawnSync(process.execPath, [CLI_BIN, ...args], { encoding: "utf8", windowsHide: true });
 
-  const doc = spawnSync(process.execPath, [CLI_BIN, "doctor", REPO_ROOT], { encoding: "utf8" });
+  assert.equal(runCli("--version").stdout.trim(), "1.0.0");
+
+  const doc = runCli("doctor", REPO_ROOT);
   assert.equal(doc.status, 0);
   assert.match(doc.stdout, /rust-convert doctor: PASS/);
 
-  const list = spawnSync(process.execPath, [CLI_BIN, "install", "--list"], { encoding: "utf8" });
+  const assessSelf = runCli("assess", REPO_ROOT, "--json");
+  assert.equal(assessSelf.status, 0);
+  assert.equal(JSON.parse(assessSelf.stdout).recommendation, "do-not-convert");
+
+  const planEx = runCli("plan", path.join(REPO_ROOT, "examples", "polyglot-service"), "--json");
+  assert.equal(planEx.status, 0);
+  assert.equal(JSON.parse(planEx.stdout).strategy.mode, "strangler-hot-path");
+
+  const badTimeout = runCli("oracle", "--cases", "x.jsonl", "--timeout", "abc");
+  assert.equal(badTimeout.status, 1);
+  assert.match(badTimeout.stderr, /Invalid numeric value/);
+
+  const zeroTimeout = runCli("oracle", "--cases", "x.jsonl", "--timeout", "0");
+  assert.equal(zeroTimeout.status, 1);
+  assert.match(zeroTimeout.stderr, /Invalid numeric value/);
+
+  const missingVal = runCli("memory", "add", "--rule");
+  assert.equal(missingVal.status, 1);
+  assert.match(missingVal.stderr, /Missing value/);
+
+  const list = runCli("install", "--list");
   assert.equal(list.status, 0);
   assert.match(list.stdout, /Pi Coding Agent/);
   assert.match(list.stdout, /Claude Code/);

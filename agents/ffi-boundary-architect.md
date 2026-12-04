@@ -1,7 +1,7 @@
 ---
 name: ffi-boundary-architect
 description: Read-only reviewer auditing FFI boundary placement, GIL/event-loop contention, memory ownership, strangler front-door design, and kill-switch rollback safety.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob
 ---
 
 # FFI Boundary Architect (Fresh-Eyes Reviewer)

@@ -4,5 +4,5 @@ description: Lock pre-port test rigor or verify zero assertion weakening, test d
 
 Load the `rust-convert-guard` skill.
 
-- Before starting a port: run `npx rust-convert guard lock .` to record strict/weak assertion counts and golden fixture SHA-256 hashes.
-- Before claiming any port complete: run `npx rust-convert guard verify .` and fail immediately if any strict assertion was downgraded (e.g. `assert_eq!` -> `is_ok()`), test dropped/skipped, golden fixture altered, or `unimplemented!`/`todo!`/unannotated `unsafe` introduced.
+- Before starting a port: run `npx rust-convert guard lock ${ARGUMENTS:-.}` to record test file hashes, strict/weak assertion counts, and golden fixture SHA-256 hashes.
+- Before claiming any port complete: run `npx rust-convert guard verify ${ARGUMENTS:-.}` (or `--against origin/main` in CI) and fail immediately if any strict assertion was weakened, commented out, laundered, or tautologized, tests dropped/skipped/focused, golden fixtures altered, or `unimplemented!`/`todo!`/unannotated `unsafe` introduced.

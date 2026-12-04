@@ -1,0 +1,4 @@
+[project]
+name = "polyglot-service-example"
+version = "0.1.0"
+dependencies = ["fastapi>=0.115", "django>=5.0", "torch>=2.4", "numba>=0.60"]

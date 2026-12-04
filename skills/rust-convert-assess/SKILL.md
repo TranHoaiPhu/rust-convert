@@ -30,7 +30,7 @@ Do **NOT** write Rust starter code, `Cargo.toml`, PyO3/napi-rs snippets, or refa
 | `blocked` | Dynamic `eval`/`exec`, runtime plugin loading, monkeypatching, reflection, or host-only dependency lock-in | Flag exact `file:line` blocker; require architectural redesign or explicit keep decision before porting. |
 
 3. **Apply the Streaming vs. Batch FFI Test:**
-   - **Real-time streaming (SSE, LLM token streams, per-event parsers):** Per-token FFI burns CPU/GIL/V8 overhead (e.g. crossing FFI 3x per token erases speedups), while batching tokens degrades Time-To-First-Token (TTFT). Therefore, **either port the full streaming hot path to Rust or keep it in the host language**. Do not propose a Python loop calling `parse_chunk(token)` or a latency-adding token batcher.
+   - **Real-time streaming (SSE, token streams, per-event parsers):** Crossing FFI per token multiplies marshalling and GIL/V8 overhead and erases CPU gains, while batching tokens degrades Time-To-First-Token (TTFT). Therefore, **either port the full streaming hot path to Rust or keep it in the host language**. Do not propose a Python loop calling `parse_chunk(token)` or a latency-adding token batcher.
    - **Offline/bulk throughput (scoring lists, parsing large payloads, compression):** Coarse batch FFI (`Vec<Item>` once per request) amortizes crossing cost and is valid.
 
 4. **Report explicitly to the user** in four sections:

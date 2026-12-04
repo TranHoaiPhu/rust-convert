@@ -4,14 +4,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { lockGuard } from "../src/guard/test-guard.js";
+import { fileURLToPath } from "node:url";
+import { lockGuard } from "../src/guard/integrity-guard.js";
 import { addMemoryRule, listMemoryRules, removeMemoryRule } from "../src/memory/ledger.js";
 
-const HOOK_SCRIPT = path.resolve("hooks/session-context.js");
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const HOOK_SCRIPT = path.join(REPO_ROOT, "hooks", "session-context.js");
 
-test("Loop-3 memory ledger persists, deduplicates, syncs RULES.md, and injects into SessionStart hook", () => {
+test("Loop-3 memory ledger persists monotonically, rejects non-strings, and SessionStart hook emits Claude & Cursor schemas safely", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-mem-"));
   try {
+    assert.throws(() => addMemoryRule(dir, { rule: 12345 }), /non-empty string/);
+
     const first = addMemoryRule(dir, {
       rule: "Preserve Python ensure_ascii=True escaping on prompt payloads",
       category: "byte-parity",
@@ -34,25 +38,60 @@ test("Loop-3 memory ledger persists, deduplicates, syncs RULES.md, and injects i
       trap: "PY-BANKER-ROUND",
     });
     assert.equal(second.entry.id, "MEM-002");
+
+    // Removing highest ID must NOT recycle MEM-002 on next insert
+    assert.equal(removeMemoryRule(dir, "MEM-002").removed, true);
+    const third = addMemoryRule(dir, { rule: "Use IndexMap when key order reaches wire output" });
+    assert.equal(third.entry.id, "MEM-003");
     assert.equal(listMemoryRules(dir).length, 2);
 
     const rulesMd = fs.readFileSync(path.join(dir, ".rust-convert", "RULES.md"), "utf8");
     assert.match(rulesMd, /MEM-001/);
-    assert.match(rulesMd, /MEM-002/);
+    assert.match(rulesMd, /MEM-003/);
 
     lockGuard(dir);
 
-    const hookProc = spawnSync(process.execPath, [HOOK_SCRIPT], { cwd: dir, encoding: "utf8" });
-    assert.equal(hookProc.status, 0);
-    const payload = JSON.parse(hookProc.stdout);
-    assert.match(payload.additional_context, /rust-convert is active/);
-    assert.match(payload.additional_context, /guard-lock\.json/);
-    assert.match(payload.additional_context, /MEM-001/);
-    assert.match(payload.additional_context, /MEM-002/);
+    // 1. Claude Code schema (default / CLAUDE_PLUGIN_ROOT)
+    const claudeEnv = { ...process.env, CLAUDE_PLUGIN_ROOT: REPO_ROOT };
+    delete claudeEnv.CURSOR_PLUGIN_ROOT;
+    const claudeProc = spawnSync(process.execPath, [HOOK_SCRIPT], {
+      cwd: dir,
+      env: claudeEnv,
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    assert.equal(claudeProc.status, 0);
+    const claudePayload = JSON.parse(claudeProc.stdout);
+    assert.equal(claudePayload.hookSpecificOutput?.hookEventName, "SessionStart");
+    assert.match(claudePayload.hookSpecificOutput.additionalContext, /rust-convert is active/);
+    assert.match(claudePayload.hookSpecificOutput.additionalContext, /guard-lock\.json/);
+    assert.match(claudePayload.hookSpecificOutput.additionalContext, /MEM-001/);
+    assert.match(claudePayload.hookSpecificOutput.additionalContext, /MEM-003/);
 
-    const removed = removeMemoryRule(dir, "MEM-001");
-    assert.equal(removed.removed, true);
-    assert.equal(listMemoryRules(dir).length, 1);
+    // 2. Cursor schema (CURSOR_PLUGIN_ROOT set without CLAUDE_PLUGIN_ROOT)
+    const cursorEnv = { ...process.env, CURSOR_PLUGIN_ROOT: REPO_ROOT };
+    delete cursorEnv.CLAUDE_PLUGIN_ROOT;
+    const cursorProc = spawnSync(process.execPath, [HOOK_SCRIPT], {
+      cwd: dir,
+      env: cursorEnv,
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    assert.equal(cursorProc.status, 0);
+    const cursorPayload = JSON.parse(cursorProc.stdout);
+    assert.match(cursorPayload.additional_context, /MEM-001/);
+
+    // 3. Corrupted memory.json must NEVER crash the hook
+    fs.writeFileSync(path.join(dir, ".rust-convert", "memory.json"), "{corrupt json", "utf8");
+    const corruptProc = spawnSync(process.execPath, [HOOK_SCRIPT], {
+      cwd: dir,
+      env: claudeEnv,
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    assert.equal(corruptProc.status, 0);
+    const corruptPayload = JSON.parse(corruptProc.stdout);
+    assert.match(corruptPayload.hookSpecificOutput.additionalContext, /could not be parsed/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

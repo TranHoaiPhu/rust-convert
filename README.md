@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="rust-convert — Polyglot Rust Migration Triage, 3-Loop Differential Oracle, and Anti-Test-Weakening Gate" width="840" />
+  <img src="assets/banner.svg" alt="rust-convert: polyglot Rust migration triage, 3-loop differential oracle, and anti-test-weakening gate" width="840" />
 </p>
 
 <h1 align="center">rust-convert</h1>
 
 <p align="center">
-  <strong>Zero-dependency polyglot Rust migration triage, FFI-boundary analyzer, anti-test-weakening guard, and 3-loop privacy-preserving differential oracle for Claude Code, Pi Coding Agent, Antigravity, Codex CLI, Cursor, Gemini CLI, OpenCode, and GitHub Copilot.</strong>
+  <strong>Zero-dependency polyglot Rust migration triage, FFI-boundary analyzer, anti-test-weakening guard, and 3-loop differential oracle for Claude Code, Pi Coding Agent, Antigravity, Codex CLI, Cursor, Gemini CLI, OpenCode, and GitHub Copilot.</strong>
 </p>
 
 <p align="center">
@@ -21,32 +21,28 @@
   <a href="#cli-quickstart">CLI Quickstart</a> &ensp;&middot;&ensp;
   <a href="#3-loop-verification-architecture">3-Loop Verification</a> &ensp;&middot;&ensp;
   <a href="docs/harnesses.md">Supported Harnesses</a> &ensp;&middot;&ensp;
-  <a href="docs/traps-catalog.md">Semantic Trap Catalog</a>
+  <a href="docs/traps-catalog.md">Detection Rules</a>
 </p>
 
 ---
 
 ## Why `rust-convert`?
 
-Migrating a production Python, TypeScript, Go, Java, Ruby, PHP, C#, or C/C++ codebase to Rust rarely fails because writing Rust syntax is hard. It fails in three recurring systems-engineering traps:
+Porting Python, TypeScript, Go, Java, Ruby, PHP, C#, or C/C++ code to Rust usually fails for three engineering reasons rather than Rust syntax:
 
-1. **Rewriting the wrong layers:** Teams burn weeks porting React UI, I/O-bound ORM CRUD glue, or PyTorch/Numba kernels that already execute native C/CUDA/LLVM code—while breaking production velocity.
-2. **Chatty per-item FFI boundaries:** Bridging an inner parser across PyO3, napi-rs, or cgo inside a hot streaming loop bounces across the boundary on every token, erasing CPU gains and adding latency.
-3. **Green unit tests hiding production divergence:** When coding agents port code and edit tests together, assertions quietly weaken (`assert_eq!(rust_bytes, python_bytes)` -> `assert!(res.is_ok())`), and subtle byte differences—such as Python `json.dumps` (`ensure_ascii=True` -> `\ud83d\udd25`) vs Rust `serde_json` (raw UTF-8), Python `round(2.5) == 2` vs Rust `3.0`, or `-7 // 2 == -4` vs `-3`—slip straight into production.
+1. **Porting the wrong layers.** Teams rewrite UI components, I/O-bound ORM/CRUD glue, CLI orchestration, or PyTorch/Numba kernels that already execute compiled native code.
+2. **Chatty per-item FFI boundaries.** Bridging an inner parser across PyO3, napi-rs, or cgo inside a hot streaming loop pays marshalling and GIL/V8 overhead on every token, erasing CPU gains and hurting latency.
+3. **Weakened tests and silent wire drift.** When coding agents modify both ported code and tests, assertions get relaxed (`assert_eq!(rust_bytes, py_bytes)` -> `assert!(res.is_ok())` or `assert_eq!(res.is_ok(), true)`), tests get commented out or skipped, and subtle semantic mismatches slip through (Python `json.dumps` ASCII escaping `\ud83d\udd25` vs `serde_json` raw UTF-8, `round(2.5) == 2` vs `3.0`, `-7 // 2 == -4` vs `-3`, int64 precision, UTF-16 string offsets).
 
-**`rust-convert`** solves all three with a **zero-dependency Node.js CLI** plus **six disciplined coding-agent skills** and **four isolated fresh-eyes reviewer personas**:
+`rust-convert` pairs a **zero-dependency Node.js CLI** with **six coding-agent skills** and **four read-only reviewer personas**:
 
-- **Honest Keep-vs-Port triage (`assess`):** Classifies every unit into `port-hot-path`, `port-batch-ffi`, `keep-in-host`, or `blocked` with concrete `file:line` evidence.
-- **Anti-Test-Weakening Gate (`guard`):** Locks strict assertion counts and golden fixture SHA-256 hashes before porting starts and hard-fails CI if assertions weaken, tests drop/skip, fixtures mutate, or stubs/unannotated `unsafe` appear.
-- **3-Loop Differential Oracle (`oracle` + `memory`):** Compares legacy baseline vs Rust candidate (CLI or HTTP shadow) at byte level, auto-classifies silent traps (`JSON_ASCII_ESCAPE_MISMATCH`, `JSON_KEY_ORDER_MISMATCH`, `LINE_ENDING_MISMATCH`), supports **`--redact` zero-payload-read mode**, and records permanent Loop-3 rules injected automatically into future sessions.
-
-> **Core rule:** Code generation is cheap. Honest scope selection and byte-level differential verification are the real bottleneck.
+- **`assess`:** Classifies every module into `port-hot-path`, `port-batch-ffi`, `keep-in-host`, or `blocked` with `file:line` evidence, Tarjan SCC cycle detection, and 17 detection rules. Running `assess .` on `rust-convert` itself returns `do-not-convert`.
+- **`guard`:** Locks test file hashes, strict vs. weak assertion counts (comment-aware, balanced-paren parser catching commented assertions, `.is_ok(), true` laundering, tautologies, `#[cfg(any())]`, `xfail`/`skipif`/`.only`), and streaming golden fixture SHA-256 hashes (unlimited size, binary-safe, CRLF-normalized for cross-OS CI). Supports `--against <git-ref>` so re-locking cannot hide test edits in CI.
+- **`oracle` + `memory`:** Compares legacy baseline vs. Rust candidate (CLI or HTTP with manual redirects and header checks) using an exact JSON tokenizer (preserving int64 and `1.0` vs. `1` lexemes), byte-level `firstDiffByte` fingerprinting, `--redact` privacy mode (salted hashes, redacted JSON keys, no raw payload excerpts), and a Loop-3 rule ledger injected into future sessions.
 
 ---
 
 ## Install
-
-Use `rust-convert` natively in your coding agent, via `skills.sh`, or directly with `npx`.
 
 ### Claude Code
 
@@ -57,16 +53,13 @@ claude plugin install rust-convert@rust-convert
 
 ### Pi Coding Agent (`pi.dev/packages`)
 
-Includes 5 native Pi extension tools (`rust_convert_assess`, `rust_convert_plan`, `rust_convert_guard`, `rust_convert_oracle`, `rust_convert_memory`), 3 TUI slash commands (`/rust-convert-assess`, `/rust-convert-plan`, `/rust-convert-guard`), prompt templates, and all six skills:
+Includes 5 native Pi tools (`rust_convert_assess`, `rust_convert_plan`, `rust_convert_guard`, `rust_convert_oracle`, `rust_convert_memory`), 3 TUI slash commands (`/rust-convert-assess`, `/rust-convert-plan`, `/rust-convert-guard`), prompt templates, and all six skills:
 
 ```bash
-# Install from npm
 pi install npm:rust-convert
-
-# Or install directly from GitHub
+# or from GitHub:
 pi install git:github.com/TranHoaiPhu/rust-convert
-
-# Try once without adding to settings
+# or try once:
 pi -e npm:rust-convert
 ```
 
@@ -98,126 +91,137 @@ npx skills add TranHoaiPhu/rust-convert
 ### Multi-Harness CLI Installer (Cursor, OpenCode, GitHub Copilot, `.agents/skills`)
 
 ```bash
-# Install skills into the current project (.agents/skills by default)
 npx rust-convert install
-
-# Target specific harnesses (agents, claude, antigravity, cursor, codex, gemini, opencode, copilot, pi, all)
 npx rust-convert install --agent cursor --agent opencode --scope project
-
-# List every supported harness and native install command
 npx rust-convert install --list
 ```
 
-See [docs/harnesses.md](docs/harnesses.md) for the complete support matrix.
+See [docs/harnesses.md](docs/harnesses.md) for the full support matrix.
 
 ---
 
 ## CLI Quickstart
 
-Zero runtime dependencies. Requires Node.js 20+ (no Rust toolchain needed to assess, plan, lock tests, or run polyglot oracles).
+Requires Node.js 20+. Zero runtime dependencies; no Rust toolchain is needed to assess, plan, lock tests, or run differential oracles.
 
 ```bash
-# 1. Assess any repository (Python, TS/JS, Go, Java, Kotlin, C/C++, C#, Ruby, PHP, Swift, PowerShell)
-npx rust-convert assess .
+# 1. Assess any repository (try the bundled runnable example)
+npx rust-convert assess examples/polyglot-service
 
 # 2. Generate a wave-ordered migration plan + Keep-in-Host ledger + crate matrix
-npx rust-convert plan . -o RUST-MIGRATION-PLAN.md
+npx rust-convert plan examples/polyglot-service -o RUST-MIGRATION-PLAN.md
 
-# 3. Lock pre-port test assertion counts and golden fixture SHA-256 hashes
+# 3. Lock pre-port test hashes, strict assertion counts, and golden fixtures
 npx rust-convert guard lock .
 
-# 4. Run CLI differential oracle with byte-offset fingerprinting and privacy redaction
+# 4. Run CLI differential oracle with byte-offset fingerprinting and --redact privacy mode
 npx rust-convert oracle \
   --baseline "python3 legacy/cli.py" \
   --candidate "./target/release/app" \
   --cases ./oracle/cases.jsonl \
+  --stderr ignore \
+  --repeat 3 \
   --redact
 
-# 5. Run HTTP shadow differential oracle (zero-payload-read mode)
+# 5. Run HTTP shadow differential oracle (manual redirects, header checks, redacted diffs)
 npx rust-convert oracle --http \
   --baseline-url http://127.0.0.1:8000 \
   --candidate-url http://127.0.0.1:8001 \
   --cases ./oracle/http-cases.jsonl \
   --redact
 
-# 6. Verify zero assertion weakening, dropped/skipped tests, or fixture edits
-npx rust-convert guard verify .
+# 6. Verify test integrity locally or anchored against base branch in CI
+npx rust-convert guard verify . --against origin/main
 
-# 7. Persist a Loop-3 engineering rule for every future coding-agent session
+# 7. Record a Loop-3 invariant for future coding-agent sessions
 npx rust-convert memory add . \
   --rule "Match Python json.dumps ensure_ascii=True surrogate escaping in tool payloads" \
   --category byte-parity \
   --trap PY-JSON-ASCII
 ```
 
-### Example `assess` Output
+### Real Output on `examples/polyglot-service`
+
+Reproduce directly with `node bin/rust-convert.js assess examples/polyglot-service` (verified in CI by `tests/assess-and-plan.test.js`):
 
 ```text
 rust-convert assess v1.0.0
-Target: /workspace/api-service
-Recommendation: selective-migration (14ms)
-Languages: python(12), typescript(8)
-Units: 5 total | port-hot-path: 1 | port-batch-ffi: 1 | keep-in-host: 2 | blocked: 1
-Start here: src/tokenizer, src/stream_router
+Recommendation: selective-migration
+Languages: python(5), typescript(1)
+Units: 6 total | port-hot-path: 1 | port-batch-ffi: 2 | keep-in-host: 2 | blocked: 1
+Files: 6 source, 1 test, 0 UI | 143 LOC
+Start here: src/stream_router, src/batch_packer, src/text_codec
 
 Unit Verdicts:
-  [PORT-HOT-PATH] wave=1 src/stream_router (python, 420 LOC, density=6.4, score=70/100, tests=3)
+  [PORT-HOT-PATH] wave=1 src/stream_router (python, 30 LOC, density=61.67, score=61/100, tests=1)
     Strategy: full-hot-path (standalone binary / axum or clap front-door)
-    Why:      Contains per-token/per-item streaming loops where fine-grained FFI crossings destroy latency.
-    Boundary: Migrate the full hot path (input -> processing -> output) behind a strangler front-door or coarse boundary. Never cross FFI per token/chunk.
-    Traps:    FFI-CHATTER-STREAM(3), PY-JSON-ASCII(2)
-  [KEEP-IN-HOST] wave=1 src/embeddings (python, 180 LOC, density=1.2, score=25/100, tests=1)
-    Strategy: keep-in-host
+    Traps:    FFI-CHATTER-STREAM(2), PY-FLOOR-DIV(2), PY-JSON-ASCII(2), PY-BANKER-ROUND(1)
+  [PORT-BATCH-FFI] wave=1 src/batch_packer (python, 50 LOC, density=19.2, score=80/100, tests=0)
+    Strategy: coarse-batch-ffi (PyO3 (maturin))
+    Traps:    PY-FLOOR-DIV(1)
+  [PORT-BATCH-FFI] wave=1 src/text_codec (typescript, 39 LOC, density=92.56, score=80/100, tests=0)
+    Strategy: coarse-batch-ffi (napi-rs / wasm-bindgen)
+    Traps:    JS-UTF16-INDEX(3)
+  [KEEP-IN-HOST] wave=1 src/embeddings (python, 9 LOC, density=0, score=25/100, tests=0)
     Why:      Already executes compiled native kernels (Numba/Cython/PyTorch/JAX/NumPy C-ops); Rust speedup is usually negligible.
-  [BLOCKED] wave=1 src/plugin_loader (python, 95 LOC, density=0.8, score=15/100, tests=1)
-    Strategy: refactor-before-port
-    Why:      Uses dynamic code execution or runtime monkeypatching (eval/exec/reflection).
+  [KEEP-IN-HOST] wave=1 src/db (python, 9 LOC, density=0, score=20/100, tests=0)
+    Why:      Tightly coupled to host-only framework/runtime dependency (django).
+  [BLOCKED] wave=1 src/plugins (python, 6 LOC, density=0, score=15/100, tests=0)
+    Why:      Uses dynamic code execution or runtime evaluation (eval/exec/new Function/importlib).
 ```
 
 ---
 
 ## 3-Loop Verification Architecture
 
-| Loop | Command / Mechanism | What It Guarantees |
+| Loop | Command | Purpose |
 | --- | --- | --- |
-| **Loop 1: Inner Sandbox (<1s)** | `npx rust-convert oracle` | Deterministic local byte-level comparison grouping mismatches into ranked `distinctDifferences` clusters (`JSON_ASCII_ESCAPE_MISMATCH`, `JSON_KEY_ORDER_MISMATCH`, `RAW_BYTE_MISMATCH`). |
-| **Loop 2: Outer Shadow (`--redact`)** | `npx rust-convert oracle --http --redact` | Privacy-preserving replay against live/shadow baselines: never exposes raw payloads, logging only SHA-256 case prefixes, `firstDiffByte`, lengths, and trap classes. |
-| **Loop 3: Permanent Memory** | `npx rust-convert memory add` + `hooks/session-context.js` | Every PR review finding and production parity fix becomes a durable rule in `.rust-convert/RULES.md` automatically loaded at session startup. |
+| **Loop 1: Inner Sandbox** | `npx rust-convert oracle` | Deterministic local byte-level comparison grouping mismatches into ranked `distinctDifferences` clusters (`JSON_ASCII_ESCAPE_MISMATCH`, `JSON_NUMERIC_FORMAT_MISMATCH`, `JSON_KEY_ORDER_MISMATCH`, `RAW_BYTE_MISMATCH`). |
+| **Loop 2: Outer Shadow (`--redact`)** | `npx rust-convert oracle --http --redact` | Privacy-preserving replay against baseline and candidate servers without logging raw inputs, outputs, or object key names. |
+| **Loop 3: Memory Ledger** | `npx rust-convert memory add` + `hooks/session-context.js` | Persists PR review fixes and parity invariants to `.rust-convert/RULES.md`, automatically injected on SessionStart. |
 
 ---
 
 ## Agent Skills, Slash Commands & Reviewer Personas
 
-| Skill | Slash Command | Trigger / Responsibility |
+| Skill | Slash Command | Responsibility |
 | --- | --- | --- |
-| [`rust-convert-assess`](skills/rust-convert-assess/SKILL.md) | `/rust-convert:assess` | Honest Keep-vs-Port triage, FFI crossing economics, and hard-gate against premature code generation. |
+| [`rust-convert-assess`](skills/rust-convert-assess/SKILL.md) | `/rust-convert:assess` | Keep-vs-Port triage, FFI crossing economics, and hard gate against premature code generation. |
 | [`rust-convert-plan`](skills/rust-convert-plan/SKILL.md) | `/rust-convert:plan` | Wave-ordered migration roadmap, Keep-in-Host ledger, crate substitution matrix, equivalence contract, and kill-switch design. |
-| [`rust-convert-port`](skills/rust-convert-port/SKILL.md) | — | Faithful-first Rust translation with [language trap reference](skills/rust-convert-port/references/semantic-traps.md), zero silent `unwrap()`, and optional `rust-anything` interop. |
-| [`rust-convert-oracle`](skills/rust-convert-oracle/SKILL.md) | `/rust-convert:oracle` | 3-loop differential verification, `--redact` zero-payload-read diagnosis, and Loop-3 memory capture. |
-| [`rust-convert-guard`](skills/rust-convert-guard/SKILL.md) | `/rust-convert:guard` | Iron-law prohibition against weakening assertions, deleting/skipping tests, or editing golden fixtures. |
-| [`rust-convert-cutover`](skills/rust-convert-cutover/SKILL.md) | `/rust-convert:cutover` | Verification-before-completion gate: `guard verify`, `cargo clippy -D warnings`, oracle parity, end-to-end benchmarks with bridge cost, and rollback proof. |
+| [`rust-convert-port`](skills/rust-convert-port/SKILL.md) | - | Faithful-first Rust translation with [language trap reference](skills/rust-convert-port/references/semantic-traps.md), zero silent `unwrap()`, and optional `rust-anything` interop. |
+| [`rust-convert-oracle`](skills/rust-convert-oracle/SKILL.md) | `/rust-convert:oracle` | 3-loop differential verification, `--redact` diagnosis, and Loop-3 memory capture. |
+| [`rust-convert-guard`](skills/rust-convert-guard/SKILL.md) | `/rust-convert:guard` | Hard prohibition against weakening assertions, deleting/skipping tests, re-locking, or editing golden fixtures. |
+| [`rust-convert-cutover`](skills/rust-convert-cutover/SKILL.md) | `/rust-convert:cutover` | Verification-before-completion gate: `guard verify`, `cargo clippy -D warnings`, oracle parity, end-to-end benchmarks, and rollback proof. |
 
-Read-only fresh-eyes reviewer personas under `agents/`: [`portability-skeptic.md`](agents/portability-skeptic.md), [`semantic-parity-auditor.md`](agents/semantic-parity-auditor.md), [`test-integrity-reviewer.md`](agents/test-integrity-reviewer.md), and [`ffi-boundary-architect.md`](agents/ffi-boundary-architect.md).
+Read-only reviewer personas in `agents/`: [`portability-skeptic.md`](agents/portability-skeptic.md), [`semantic-parity-auditor.md`](agents/semantic-parity-auditor.md), [`test-integrity-reviewer.md`](agents/test-integrity-reviewer.md), and [`ffi-boundary-architect.md`](agents/ffi-boundary-architect.md).
 
 ---
 
 ## GitHub Actions CI Integration
 
+Commit `.rust-convert/guard-lock.json` on your main branch before opening migration PRs, then verify PRs against `origin/main` so re-locking in a PR cannot hide weakened tests:
+
 ```yaml
 name: Rust Migration Integrity Gate
-on: [push, pull_request]
+on: [pull_request]
 
 jobs:
   rust-convert-guard:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - name: Verify zero assertion weakening or fixture tampering
-        run: npx rust-convert guard verify .
+        run: npx rust-convert@1 guard verify . --against origin/main
 ```
+
+## Acknowledgments
+
+Skill structure, anti-rationalization tables, and TDD-style pressure-testing conventions draw inspiration from [obra/superpowers](https://github.com/obra/superpowers).
 
 ## License
 

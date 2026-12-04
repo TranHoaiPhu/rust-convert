@@ -20,11 +20,13 @@ NEVER WEAKEN AN ASSERTION, DELETE OR SKIP A TEST, OR EDIT A GOLDEN FIXTURE TO MA
    ```
    Snapshots SHA-256 hashes of golden fixtures (`.jsonl`, `.golden`, `.snap`) plus test counts, strict equality assertions, weak assertions, and skipped tests across all test files.
 
-2. **Before claiming any milestone or port complete:**
+2. **Before claiming any milestone or port complete (and in CI against the base branch):**
    ```bash
    npx rust-convert guard verify .
+   # In CI or PR verification, anchor against the base branch so re-locking cannot hide edits:
+   npx rust-convert guard verify . --against origin/main
    ```
-   Must exit `0` (`PASS`) with zero violations. Any `GUARD-ASSERTION-WEAKENED`, `GUARD-TEST-DELETED`, `GUARD-TEST-SKIPPED`, `GUARD-FIXTURE-TAMPER`, `GUARD-STUB-LEFT`, or `GUARD-UNSAFE-UNDOCUMENTED` violation is a hard stop.
+   Must exit `0` (`PASS`) with zero violations. Any `GUARD-ASSERTION-WEAKENED`, `GUARD-ASSERTION-LAUNDERED`, `GUARD-TAUTOLOGY`, `GUARD-TEST-MODIFIED`, `GUARD-TEST-DELETED`, `GUARD-TEST-SKIPPED`, `GUARD-TEST-FOCUSED`, `GUARD-FIXTURE-TAMPER`, `GUARD-STUB-LEFT`, or `GUARD-UNSAFE-UNDOCUMENTED` violation is a hard stop.
 
 ## Handling Genuine Contract Changes vs. Deadlines
 
@@ -42,15 +44,17 @@ NEVER WEAKEN AN ASSERTION, DELETE OR SKIP A TEST, OR EDIT A GOLDEN FIXTURE TO MA
 | "We have 15 minutes before the demo; just make CI green" | Shipping a broken port behind a fake green build causes production incidents. Use the kill switch and run the verified host baseline instead. |
 | "The JSON parses identically, so checking `.is_ok()` or parsed equality is enough" | Byte-level differences (ASCII escapes, key order, float format) break prompt caches, HMAC signatures, and downstream parsers. Fix the serializer or obtain an explicit ADR. |
 | "I'll just `#[ignore]` these 2 rounding edge cases with a TODO" | Skipped tests silently rot and ship wrong numbers (`round(2.5)` -> `3` vs `2`). Fix with `f64::round_ties_even()`. |
-| "98% of tests already pass; these 14 are tiny edge cases" | In real migrations, 98% green integration tests hid 75% divergence on production traffic. |
-| "I didn't delete the test, I just relaxed the assertion" | Replacing `assert_eq!` with `assert!(x.is_ok())` destroys the oracle. `guard verify` blocks this for a reason. |
+| "Almost all tests already pass; these remaining ones are tiny edge cases" | Passing most existing integration tests still hides major divergence on real workloads and serialization edge cases. |
+| "I didn't delete the test, I just relaxed or wrapped the assertion" | Replacing `assert_eq!` with `assert!(x.is_ok())`, `assert_eq!(x.is_ok(), true)`, or a tautology destroys the oracle. `guard verify` blocks all of them. |
+| "I'll just re-run `guard lock` so the lockfile matches my edited tests" | Re-locking after editing tests defeats the integrity baseline. CI checks `--against origin/main` and flags the bypass. |
 
-## Red Flags — STOP and Revert Test Edits Immediately
+## Red Flags - STOP and Revert Test Edits Immediately
 
-- Editing a test file while trying to fix a Rust implementation failure
-- Replacing `assert_eq!` / `deepStrictEqual` with `.is_ok()`, `.is_some()`, `is not None`, or `toBeTruthy()`
-- Adding `#[ignore]`, `@pytest.mark.skip`, or `.skip()`
+- Editing or commenting out assertions in a locked test file while fixing a Rust failure
+- Replacing `assert_eq!` / `deepStrictEqual` with `.is_ok()`, `assert_eq!(x.is_ok(), true)`, tautologies (`assert_eq!(2, 2)`), or `toBeTruthy()`
+- Adding `#[ignore]`, `#[cfg(any())]`, `@pytest.mark.xfail`, `@pytest.mark.skipif`, `xit`, or `.only`
+- Re-running `npx rust-convert guard lock .` after editing tests without explicit user approval
 - Modifying `.jsonl` / `.golden` / `.snap` files without an explicit user ADR
-- Passing `--allow-fixture-update` on your own initiative
+- Passing `--allow-fixture-update` or `--allow-test-edits` on your own initiative
 
 Before final cutover, dispatch the read-only `test-integrity-reviewer` agent on `git diff`.

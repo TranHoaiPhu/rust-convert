@@ -2,7 +2,7 @@
 description: Generate a wave-ordered Rust migration plan with Keep-in-Host ledger, crate substitutions, and 3-loop verification gates.
 ---
 
-Load the `rust-convert-plan` skill and run `npx rust-convert plan .` to build the architecture-first migration plan.
+Load the `rust-convert-plan` skill and run `npx rust-convert plan ${ARGUMENTS:-.}` to build the architecture-first migration plan.
 
 Present:
 1. Boundary architecture (`strangler-hot-path` vs `coarse-batch-ffi` vs `do-not-convert`) and why alternatives are rejected.
