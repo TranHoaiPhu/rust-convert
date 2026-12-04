@@ -4,7 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import { assessRepository } from "../src/analyzer/assess.js";
 import { TOOL_NAME, VERSION } from "../src/constants.js";
-import { lockGuard, verifyGuard } from "../src/guard/test-guard.js";
+import { lockGuard, verifyGuard } from "../src/guard/integrity-guard.js";
 import { HARNESS_TARGETS, installSkills } from "../src/installer/harnesses.js";
 import { addMemoryRule, listMemoryRules, removeMemoryRule } from "../src/memory/ledger.js";
 import { loadCasesJsonl, runCliOracle, runHttpOracle } from "../src/oracle/diff-oracle.js";
@@ -17,8 +17,10 @@ import {
 } from "../src/reporters/formatters.js";
 import { validatePluginRepository } from "../src/validator/plugin-check.js";
 
+const VALID_STDERR_MODES = new Set(["exact", "ignore", "normalized"]);
+
 function printHelp() {
-  process.stdout.write(`${TOOL_NAME} v${VERSION} — Polyglot Rust migration triage, 3-loop differential oracle, and anti-test-weakening gate.
+  process.stdout.write(`${TOOL_NAME} v${VERSION} - Polyglot Rust migration triage, 3-loop differential oracle, and anti-test-weakening gate.
 
 Usage:
   ${TOOL_NAME} assess [dir] [--json] [-o <file>]
@@ -30,23 +32,27 @@ Usage:
       dependency substitution table, and 3-loop verification protocol.
 
   ${TOOL_NAME} guard lock [dir]
-      Snapshot test counts, strict/weak assertion counts, and golden fixture hashes.
+      Snapshot test file hashes, strict/weak assertion counts, and golden fixture hashes.
 
-  ${TOOL_NAME} guard verify [dir] [--stateless] [--allow-fixture-update] [--json]
-      Fail if assertions were weakened (e.g. assert_eq! -> is_ok()), tests dropped/skipped,
-      golden fixtures modified, stubs left behind, or unsafe blocks lack // SAFETY:.
+  ${TOOL_NAME} guard verify [dir] [--against <git-ref>] [--allow-test-edits] [--allow-fixture-update] [--stateless] [--json]
+      Fail if assertions were weakened, commented out, laundered, or tautologized,
+      tests dropped/skipped/focused, fixtures altered/deleted, or stubs/unsafe left behind.
 
   ${TOOL_NAME} oracle --baseline <cmd> --candidate <cmd> --cases <jsonl> [options]
   ${TOOL_NAME} oracle --http --baseline-url <url> --candidate-url <url> --cases <jsonl> [options]
-      Run differential parity checks with byte-level first-diff fingerprinting and
-      semantic trap classification (JSON ASCII escaping, key order, float tolerance).
+      Run differential parity checks with exact JSON token comparison, byte-level
+      first-diff fingerprinting, and privacy-preserving --redact mode.
       Options:
-        --redact                  Zero-payload-read mode (log byte offsets & hashes only)
-        --float-tolerance <num>   Allow relative float delta (default: 0, exact)
-        --ignore-key-order        Allow differing JSON object key order
-        --ignore-json-whitespace  Allow differing JSON separator whitespace
-        --timeout <ms>            Per-case timeout in ms (default: 15000)
-        --json                    Emit machine-readable JSON
+        --redact                    Log salted hashes, byte offsets, and structural classes only
+        --stderr <mode>             Stderr comparison: exact (default), ignore, normalized
+        --scrub <regex>             Scrub nondeterministic patterns before diff (repeatable)
+        --repeat <n>                Repeat each case N times and report median timing (default: 1)
+        --compare-headers <list>    Comma-separated HTTP headers to compare (HTTP mode)
+        --float-tolerance <num>     Allow relative float delta (default: 0, exact)
+        --ignore-key-order          Allow differing JSON object key order
+        --ignore-json-whitespace    Allow differing JSON outside-token whitespace only
+        --timeout <ms>              Per-case timeout in ms (default: 15000)
+        --json                      Emit machine-readable JSON
 
   ${TOOL_NAME} memory add [dir] --rule <text> [--category <cat>] [--trap <id>] [--evidence <text>]
   ${TOOL_NAME} memory list [dir] [--json]
@@ -61,9 +67,24 @@ Usage:
 `);
 }
 
+function requireValue(argv, index, flagName) {
+  if (index + 1 >= argv.length || argv[index + 1].startsWith("--")) {
+    throw new Error(`Missing value for ${flagName}.`);
+  }
+  return argv[index + 1];
+}
+
+function parsePositiveNumber(raw, flagName, allowZero = false) {
+  const num = Number(raw);
+  if (!Number.isFinite(num) || (allowZero ? num < 0 : num <= 0)) {
+    throw new Error(`Invalid numeric value "${raw}" for ${flagName} (must be ${allowZero ? ">= 0" : "> 0"}).`);
+  }
+  return num;
+}
+
 function parseFlags(argv) {
   const positionals = [];
-  const flags = { _: positionals, agents: [] };
+  const flags = { _: positionals, agents: [], scrubs: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") {
@@ -80,6 +101,8 @@ function parseFlags(argv) {
       flags.stateless = true;
     } else if (arg === "--allow-fixture-update") {
       flags.allowFixtureUpdate = true;
+    } else if (arg === "--allow-test-edits") {
+      flags.allowTestEdits = true;
     } else if (arg === "--ignore-key-order") {
       flags.ignoreKeyOrder = true;
     } else if (arg === "--ignore-json-whitespace") {
@@ -89,35 +112,78 @@ function parseFlags(argv) {
     } else if (arg === "--list") {
       flags.list = true;
     } else if (arg === "-o" || arg === "--output") {
-      flags.output = argv[++i];
+      flags.output = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--agent") {
-      flags.agents.push(argv[++i]);
+      flags.agents.push(requireValue(argv, i, arg));
+      i += 1;
     } else if (arg === "--scope") {
-      flags.scope = argv[++i];
+      flags.scope = requireValue(argv, i, arg);
+      i += 1;
+    } else if (arg === "--against") {
+      flags.against = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--baseline") {
-      flags.baseline = argv[++i];
+      flags.baseline = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--candidate") {
-      flags.candidate = argv[++i];
+      flags.candidate = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--baseline-url") {
-      flags.baselineUrl = argv[++i];
+      flags.baselineUrl = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--candidate-url") {
-      flags.candidateUrl = argv[++i];
+      flags.candidateUrl = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--cases") {
-      flags.cases = argv[++i];
+      flags.cases = requireValue(argv, i, arg);
+      i += 1;
+    } else if (arg === "--stderr") {
+      const mode = requireValue(argv, i, arg);
+      if (!VALID_STDERR_MODES.has(mode)) {
+        throw new Error(`Invalid --stderr mode "${mode}". Expected exact, ignore, or normalized.`);
+      }
+      flags.stderr = mode;
+      i += 1;
+    } else if (arg === "--scrub") {
+      const pattern = requireValue(argv, i, arg);
+      try {
+        new RegExp(pattern, "g");
+      } catch (err) {
+        throw new Error(`Invalid --scrub regex "${pattern}": ${err.message}`);
+      }
+      flags.scrubs.push(pattern);
+      i += 1;
+    } else if (arg === "--compare-headers") {
+      flags.compareHeaders = requireValue(argv, i, arg)
+        .split(",")
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean);
+      i += 1;
+    } else if (arg === "--repeat") {
+      flags.repeat = Math.floor(parsePositiveNumber(requireValue(argv, i, arg), arg, false));
+      i += 1;
     } else if (arg === "--float-tolerance") {
-      flags.floatTolerance = Number(argv[++i]);
+      flags.floatTolerance = parsePositiveNumber(requireValue(argv, i, arg), arg, true);
+      i += 1;
     } else if (arg === "--timeout") {
-      flags.timeout = Number(argv[++i]);
+      flags.timeout = parsePositiveNumber(requireValue(argv, i, arg), arg, false);
+      i += 1;
     } else if (arg === "--rule") {
-      flags.rule = argv[++i];
+      flags.rule = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--category") {
-      flags.category = argv[++i];
+      flags.category = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--trap") {
-      flags.trap = argv[++i];
+      flags.trap = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--evidence") {
-      flags.evidence = argv[++i];
+      flags.evidence = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg === "--id") {
-      flags.id = argv[++i];
+      flags.id = requireValue(argv, i, arg);
+      i += 1;
     } else if (arg.startsWith("-")) {
       throw new Error(`Unknown flag: ${arg}`);
     } else {
@@ -181,6 +247,8 @@ async function main() {
       const res = verifyGuard(target, {
         stateless: Boolean(flags.stateless),
         allowFixtureUpdate: Boolean(flags.allowFixtureUpdate),
+        allowTestEdits: Boolean(flags.allowTestEdits),
+        againstRef: flags.against || null,
       });
       const out = flags.json ? `${JSON.stringify(res, null, 2)}\n` : formatGuardTerminal(res);
       writeOut(out, flags.output);
@@ -203,20 +271,25 @@ async function main() {
           candidateUrl: flags.candidateUrl,
           cases,
           redact: Boolean(flags.redact),
-          floatTolerance: Number.isFinite(flags.floatTolerance) ? flags.floatTolerance : 0,
+          floatTolerance: flags.floatTolerance ?? 0,
           ignoreKeyOrder: Boolean(flags.ignoreKeyOrder),
           ignoreJsonWhitespace: Boolean(flags.ignoreJsonWhitespace),
-          timeoutMs: Number.isFinite(flags.timeout) ? flags.timeout : 15000,
+          scrubPatterns: flags.scrubs,
+          compareHeaders: flags.compareHeaders,
+          timeoutMs: flags.timeout ?? 15000,
         })
       : runCliOracle({
           baselineCmd: flags.baseline,
           candidateCmd: flags.candidate,
           cases,
           redact: Boolean(flags.redact),
-          floatTolerance: Number.isFinite(flags.floatTolerance) ? flags.floatTolerance : 0,
+          floatTolerance: flags.floatTolerance ?? 0,
           ignoreKeyOrder: Boolean(flags.ignoreKeyOrder),
           ignoreJsonWhitespace: Boolean(flags.ignoreJsonWhitespace),
-          timeoutMs: Number.isFinite(flags.timeout) ? flags.timeout : 15000,
+          stderrMode: flags.stderr || "exact",
+          scrubPatterns: flags.scrubs,
+          repeat: flags.repeat ?? 1,
+          timeoutMs: flags.timeout ?? 15000,
         });
     const out = flags.json ? `${JSON.stringify(report, null, 2)}\n` : formatOracleTerminal(report);
     writeOut(out, flags.output);

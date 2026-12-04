@@ -1,8 +1,9 @@
+import fs from "node:fs";
 import path from "node:path";
 import { assessRepository } from "../src/analyzer/assess.js";
-import { lockGuard, verifyGuard } from "../src/guard/test-guard.js";
+import { getGuardLockPath, lockGuard, verifyGuard } from "../src/guard/integrity-guard.js";
 import { addMemoryRule, listMemoryRules } from "../src/memory/ledger.js";
-import { loadCasesJsonl, runCliOracle, runHttpOracle } from "../src/oracle/diff-oracle.js";
+import { loadCasesJsonl, runCliOracleAsync, runHttpOracle } from "../src/oracle/diff-oracle.js";
 import { buildMigrationPlan } from "../src/planner/migration-plan.js";
 import {
   formatAssessTerminal,
@@ -21,7 +22,7 @@ function resolveTarget(inputPath, ctx) {
 
 /**
  * Native Pi coding agent extension for rust-convert.
- * Exposes polyglot portability assessment, migration planning, anti-test-weakening guard,
+ * Exposes non-blocking portability assessment, migration planning, anti-test-weakening guard,
  * differential oracle execution, and Loop-3 memory ledger tools plus TUI slash commands.
  */
 export default function rustConvertPiExtension(pi) {
@@ -56,6 +57,7 @@ export default function rustConvertPiExtension(pi) {
         details: {
           target: report.target,
           recommendation: report.recommendation,
+          truncated: report.truncated,
           summary: report.summary,
           startHere: report.startHere,
         },
@@ -107,7 +109,7 @@ export default function rustConvertPiExtension(pi) {
     name: "rust_convert_guard",
     label: "Rust Convert Guard",
     description:
-      "Lock test/assertion baselines before porting or verify that no assertions were weakened (e.g. assert_eq! -> is_ok()), tests skipped/deleted, fixtures altered, or stubs left behind.",
+      "Lock test/assertion baselines before porting or verify that no assertions were weakened, commented out, laundered, tautologized, skipped, or fixtures altered.",
     parameters: {
       type: "object",
       required: ["action"],
@@ -121,6 +123,10 @@ export default function rustConvertPiExtension(pi) {
           type: "string",
           description: "Target repository directory (defaults to current working directory).",
         },
+        againstRef: {
+          type: "string",
+          description: "Optional git ref (e.g. 'origin/main') to read the authoritative baseline lock from.",
+        },
         stateless: {
           type: "boolean",
           description: "Verify Rust hygiene and weak-only test files even without a prior lockfile.",
@@ -131,6 +137,33 @@ export default function rustConvertPiExtension(pi) {
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const target = resolveTarget(params?.path, ctx);
       if (params.action === "lock") {
+        const existingLock = getGuardLockPath(target);
+        if (fs.existsSync(existingLock)) {
+          if (ctx?.ui && typeof ctx.ui.confirm === "function") {
+            const approved = await ctx.ui.confirm(
+              "Overwrite existing .rust-convert/guard-lock.json?",
+              "Re-locking after editing tests resets the baseline and can hide weakened assertions."
+            );
+            if (!approved) {
+              return {
+                isError: true,
+                content: [{ type: "text", text: "Aborted: overwriting an existing guard-lock.json requires user approval." }],
+                details: { ok: false, aborted: true },
+              };
+            }
+          } else {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: "Refused to overwrite existing .rust-convert/guard-lock.json non-interactively. Ask the user to run `npx rust-convert guard lock .` explicitly after reviewing test diffs.",
+                },
+              ],
+              details: { ok: false, refusedRelock: true },
+            };
+          }
+        }
         const res = lockGuard(target);
         return {
           content: [
@@ -142,8 +175,12 @@ export default function rustConvertPiExtension(pi) {
           details: res,
         };
       }
-      const res = verifyGuard(target, { stateless: Boolean(params?.stateless) });
+      const res = verifyGuard(target, {
+        stateless: Boolean(params?.stateless),
+        againstRef: params?.againstRef || null,
+      });
       return {
+        isError: !res.ok,
         content: [{ type: "text", text: formatGuardTerminal(res) }],
         details: {
           ok: res.ok,
@@ -159,7 +196,7 @@ export default function rustConvertPiExtension(pi) {
     name: "rust_convert_oracle",
     label: "Rust Convert Oracle",
     description:
-      "Run a byte-level differential oracle comparing legacy baseline vs Rust candidate (CLI or HTTP shadow), classifying silent traps (JSON ASCII escaping, key order, CRLF) with optional --redact zero-payload-read mode.",
+      "Run a non-blocking byte-level differential oracle comparing legacy baseline vs Rust candidate (CLI or HTTP shadow), classifying silent traps with optional --redact privacy mode.",
     parameters: {
       type: "object",
       required: ["casesPath"],
@@ -183,35 +220,66 @@ export default function rustConvertPiExtension(pi) {
         },
         redact: {
           type: "boolean",
-          description: "Zero-payload-read mode: log only byte offset, length, hashes, and diff class.",
+          description: "Privacy mode: log only salted hashes, byte offsets, lengths, and structural classes.",
+        },
+        stderrMode: {
+          type: "string",
+          enum: ["exact", "ignore", "normalized"],
+          description: "Stderr comparison mode for CLI oracle (default: exact).",
+        },
+        ignoreKeyOrder: {
+          type: "boolean",
+          description: "Allow differing JSON object key order.",
+        },
+        ignoreJsonWhitespace: {
+          type: "boolean",
+          description: "Allow differing JSON outside-token whitespace only.",
         },
         floatTolerance: {
           type: "number",
           description: "Optional relative float tolerance (default 0 for exact match).",
         },
+        timeoutMs: {
+          type: "number",
+          description: "Per-case timeout in milliseconds (default 15000).",
+        },
       },
       additionalProperties: false,
     },
-    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+    async execute(_toolCallId, params, signal, onUpdate, ctx) {
       const casesFull = resolveTarget(params.casesPath, ctx);
       const cases = loadCasesJsonl(casesFull);
+      const common = {
+        cases,
+        redact: Boolean(params.redact),
+        floatTolerance: Number(params.floatTolerance) || 0,
+        ignoreKeyOrder: Boolean(params.ignoreKeyOrder),
+        ignoreJsonWhitespace: Boolean(params.ignoreJsonWhitespace),
+        timeoutMs: Number(params.timeoutMs) > 0 ? Number(params.timeoutMs) : 15000,
+        signal,
+      };
       const report = params?.mode === "http"
         ? await runHttpOracle({
             baselineUrl: params.baseline,
             candidateUrl: params.candidate,
-            cases,
-            redact: Boolean(params.redact),
-            floatTolerance: Number(params.floatTolerance) || 0,
+            ...common,
           })
-        : runCliOracle({
+        : await runCliOracleAsync({
             baselineCmd: params.baseline,
             candidateCmd: params.candidate,
-            cases,
-            redact: Boolean(params.redact),
-            floatTolerance: Number(params.floatTolerance) || 0,
+            stderrMode: params.stderrMode || "exact",
             cwd: (ctx && ctx.cwd) || process.cwd(),
+            onProgress: (p) => {
+              if (typeof onUpdate === "function") {
+                onUpdate({
+                  content: [{ type: "text", text: `Oracle progress: ${p.completed}/${p.total} cases (${p.matched} matched)` }],
+                });
+              }
+            },
+            ...common,
           });
       return {
+        isError: !report.ok,
         content: [{ type: "text", text: formatOracleTerminal(report) }],
         details: {
           ok: report.ok,

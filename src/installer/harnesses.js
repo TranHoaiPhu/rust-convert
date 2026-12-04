@@ -65,6 +65,8 @@ export const HARNESS_TARGETS = Object.freeze({
   },
 });
 
+const VALID_SCOPES = new Set(["project", "user"]);
+
 export function listBundledSkills(packageRoot = PACKAGE_ROOT) {
   const skillsDir = path.join(packageRoot, "skills");
   if (!fs.existsSync(skillsDir)) {
@@ -103,6 +105,10 @@ export function installSkills(options = {}) {
     packageRoot = PACKAGE_ROOT,
   } = options;
 
+  if (!VALID_SCOPES.has(scope)) {
+    throw new Error(`Invalid scope "${scope}". Expected "project" or "user".`);
+  }
+
   const resolvedAgents = agents.includes("all") ? Object.keys(HARNESS_TARGETS) : agents;
   const skillNames = listBundledSkills(packageRoot);
   if (skillNames.length === 0) {
@@ -113,10 +119,10 @@ export function installSkills(options = {}) {
   const seenDestinations = new Set();
 
   for (const agentKey of resolvedAgents) {
-    const target = HARNESS_TARGETS[agentKey];
-    if (!target) {
+    if (!Object.hasOwn(HARNESS_TARGETS, agentKey)) {
       throw new Error(`Unknown agent harness "${agentKey}". Supported: ${Object.keys(HARNESS_TARGETS).join(", ")}, all`);
     }
+    const target = HARNESS_TARGETS[agentKey];
 
     const baseDest = scope === "user"
       ? target.userDir()
