@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="rust-convert: polyglot Rust migration triage, 3-loop differential oracle, and anti-test-weakening gate" width="840" />
+  <img src="https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/banner.svg" alt="rust-convert: polyglot Rust migration triage, 3-loop differential oracle, and anti-test-weakening gate" width="840" />
 </p>
 
 <h1 align="center">rust-convert</h1>
@@ -12,7 +12,7 @@
   <a href="https://github.com/TranHoaiPhu/rust-convert/actions/workflows/ci.yml"><img src="https://github.com/TranHoaiPhu/rust-convert/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/rust-convert"><img src="https://img.shields.io/npm/v/rust-convert?color=DC8621" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/rust-convert"><img src="https://img.shields.io/npm/dm/rust-convert?color=DC8621&label=npm%20downloads" alt="npm downloads" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-DC8621" alt="MIT License" /></a>
+  <a href="https://github.com/TranHoaiPhu/rust-convert/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-DC8621" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20-DC8621" alt="Node.js >= 20" />
   <img src="https://img.shields.io/badge/dependencies-0-DC8621" alt="Zero Dependencies" />
   <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/sponsor-GitHub_Sponsors-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" /></a>
@@ -23,8 +23,8 @@
   <a href="#install">Install</a> &ensp;&middot;&ensp;
   <a href="#cli-quickstart">CLI Quickstart</a> &ensp;&middot;&ensp;
   <a href="#3-loop-verification-architecture">3-Loop Verification</a> &ensp;&middot;&ensp;
-  <a href="docs/harnesses.md">Supported Harnesses</a> &ensp;&middot;&ensp;
-  <a href="docs/traps-catalog.md">Detection Rules</a>
+  <a href="https://github.com/TranHoaiPhu/rust-convert/blob/main/docs/harnesses.md">Supported Harnesses</a> &ensp;&middot;&ensp;
+  <a href="https://github.com/TranHoaiPhu/rust-convert/blob/main/docs/traps-catalog.md">Detection Rules</a>
 </p>
 
 ---
@@ -49,9 +49,9 @@ Porting Python, TypeScript, Go, Java, Ruby, PHP, C#, or C/C++ code to Rust usual
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/workflow-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/workflow-light.svg" />
-    <img src="assets/workflow-light.svg" alt="rust-convert 4-stage workflow: Triage and Plan, Lock Tests, 3-Loop Differential Oracle with Memory Ledger, Safe Cutover" width="880" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/workflow-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/workflow-light.svg" />
+    <img src="https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/workflow-light.svg" alt="rust-convert 4-stage workflow: Triage and Plan, Lock Tests, 3-Loop Differential Oracle with Memory Ledger, Safe Cutover" width="880" />
   </picture>
 </p>
 
@@ -117,7 +117,7 @@ npx rust-convert install --agent cursor --agent opencode --scope project
 npx rust-convert install --list
 ```
 
-See [docs/harnesses.md](docs/harnesses.md) for the full support matrix.
+See [docs/harnesses.md](https://github.com/TranHoaiPhu/rust-convert/blob/main/docs/harnesses.md) for the full support matrix.
 
 ---
 
@@ -207,14 +207,14 @@ Unit Verdicts:
 
 | Skill | Slash Command | Responsibility |
 | --- | --- | --- |
-| [`rust-convert-assess`](skills/rust-convert-assess/SKILL.md) | `/rust-convert:assess` | Keep-vs-Port triage, FFI crossing economics, and hard gate against premature code generation. |
-| [`rust-convert-plan`](skills/rust-convert-plan/SKILL.md) | `/rust-convert:plan` | Wave-ordered migration roadmap, Keep-in-Host ledger, crate substitution matrix, equivalence contract, and kill-switch design. |
-| [`rust-convert-port`](skills/rust-convert-port/SKILL.md) | - | Faithful-first Rust translation with [language trap reference](skills/rust-convert-port/references/semantic-traps.md), zero silent `unwrap()`, and optional `rust-anything` interop. |
-| [`rust-convert-oracle`](skills/rust-convert-oracle/SKILL.md) | `/rust-convert:oracle` | 3-loop differential verification, `--redact` diagnosis, and Loop-3 memory capture. |
-| [`rust-convert-guard`](skills/rust-convert-guard/SKILL.md) | `/rust-convert:guard` | Hard prohibition against weakening assertions, deleting/skipping tests, re-locking, or editing golden fixtures. |
-| [`rust-convert-cutover`](skills/rust-convert-cutover/SKILL.md) | `/rust-convert:cutover` | Verification-before-completion gate: `guard verify`, `cargo clippy -D warnings`, oracle parity, end-to-end benchmarks, and rollback proof. |
+| [`rust-convert-assess`](https://github.com/TranHoaiPhu/rust-convert/blob/main/skills/rust-convert-assess/SKILL.md) | `/rust-convert:assess` | Keep-vs-Port triage, FFI crossing economics, and hard gate against premature code generation. |
+| [`rust-convert-plan`](https://github.com/TranHoaiPhu/rust-convert/blob/main/skills/rust-convert-plan/SKILL.md) | `/rust-convert:plan` | Wave-ordered migration roadmap, Keep-in-Host ledger, crate substitution matrix, equivalence contract, and kill-switch design. |
+| [`rust-convert-port`](https://github.com/TranHoaiPhu/rust-convert/blob/main/skills/rust-convert-port/SKILL.md) | - | Faithful-first Rust translation with [language trap reference](https://github.com/TranHoaiPhu/rust-convert/blob/main/skills/rust-convert-port/references/semantic-traps.md), zero silent `unwrap()`, and optional `rust-anything` interop. |
+| [`rust-convert-oracle`](https://github.com/TranHoaiPhu/rust-convert/blob/main/skills/rust-convert-oracle/SKILL.md) | `/rust-convert:oracle` | 3-loop differential verification, `--redact` diagnosis, and Loop-3 memory capture. |
+| [`rust-convert-guard`](https://github.com/TranHoaiPhu/rust-convert/blob/main/skills/rust-convert-guard/SKILL.md) | `/rust-convert:guard` | Hard prohibition against weakening assertions, deleting/skipping tests, re-locking, or editing golden fixtures. |
+| [`rust-convert-cutover`](https://github.com/TranHoaiPhu/rust-convert/blob/main/skills/rust-convert-cutover/SKILL.md) | `/rust-convert:cutover` | Verification-before-completion gate: `guard verify`, `cargo clippy -D warnings`, oracle parity, end-to-end benchmarks, and rollback proof. |
 
-Read-only reviewer personas in `agents/`: [`portability-skeptic.md`](agents/portability-skeptic.md), [`semantic-parity-auditor.md`](agents/semantic-parity-auditor.md), [`test-integrity-reviewer.md`](agents/test-integrity-reviewer.md), and [`ffi-boundary-architect.md`](agents/ffi-boundary-architect.md).
+Read-only reviewer personas in `agents/`: [`portability-skeptic.md`](https://github.com/TranHoaiPhu/rust-convert/blob/main/agents/portability-skeptic.md), [`semantic-parity-auditor.md`](https://github.com/TranHoaiPhu/rust-convert/blob/main/agents/semantic-parity-auditor.md), [`test-integrity-reviewer.md`](https://github.com/TranHoaiPhu/rust-convert/blob/main/agents/test-integrity-reviewer.md), and [`ffi-boundary-architect.md`](https://github.com/TranHoaiPhu/rust-convert/blob/main/agents/ffi-boundary-architect.md).
 
 ---
 
