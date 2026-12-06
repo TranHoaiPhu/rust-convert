@@ -14,7 +14,7 @@
     "./pi": "./extensions/pi-rust-convert.js"
   },
   "bin": {
-    "rust-convert": "./bin/rust-convert.js"
+    "rust-convert": "bin/rust-convert.js"
   },
   "files": [
     "bin/",
