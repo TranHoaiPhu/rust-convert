@@ -15,6 +15,7 @@
   <a href="https://github.com/TranHoaiPhu/rust-convert/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-DC8621" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20-DC8621" alt="Node.js >= 20" />
   <img src="https://img.shields.io/badge/dependencies-0-DC8621" alt="Zero Dependencies" />
+  <a href="https://github.com/TranHoaiPhu/rust-convert"><img src="https://img.shields.io/github/stars/TranHoaiPhu/rust-convert?style=social" alt="Star rust-convert on GitHub" /></a>
   <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/sponsor-GitHub_Sponsors-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" /></a>
 </p>
 
@@ -240,9 +241,14 @@ jobs:
         run: npx rust-convert@1 guard verify . --against origin/main
 ```
 
-## Sponsor
+## Support & Sponsor
 
-`rust-convert` is free, zero-dependency, and MIT-licensed. If it saved your team from a bad rewrite or caught a production parity regression, consider sponsoring ongoing maintenance on [GitHub Sponsors](https://github.com/sponsors/TranHoaiPhu).
+`rust-convert` is free, zero-dependency, and MIT-licensed. If it saved your team from a bad rewrite or caught a production parity regression, consider giving it a star on [GitHub](https://github.com/TranHoaiPhu/rust-convert) so other engineers can discover it, or sponsoring ongoing maintenance on [GitHub Sponsors](https://github.com/sponsors/TranHoaiPhu).
+
+<p>
+  <a href="https://github.com/TranHoaiPhu/rust-convert"><img src="https://img.shields.io/badge/Star_on_GitHub-TranHoaiPhu%2Frust--convert-DC8621?style=for-the-badge&logo=github&logoColor=white" alt="Star rust-convert on GitHub" /></a>
+  <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/Sponsor-GitHub_Sponsors-db61a2?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" /></a>
+</p>
 
 ## Acknowledgments
 
