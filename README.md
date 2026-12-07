@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/banner.svg" alt="rust-convert: polyglot Rust migration triage, 3-loop differential oracle, and anti-test-weakening gate" width="840" />
+  <img src="https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/logo-512.png" alt="rust-convert logo" width="128" height="128" />
 </p>
 
 <h1 align="center">rust-convert</h1>
