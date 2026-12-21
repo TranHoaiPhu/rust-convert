@@ -69,7 +69,7 @@ fn guard_catches_weakening_and_preserves_crlf_fixture_parity() {
     // CRLF -> LF fixture normalization passes
     fs::write(&fx, b"a\nb\n").expect("write lf fixture");
     let pass = verify_guard(&dir, false, false, false);
-    assert_eq!(pass.ok, true);
+    assert!(pass.ok);
 
     // Weakening assertion and mutating fixture both fail
     fs::write(
@@ -79,11 +79,11 @@ fn guard_catches_weakening_and_preserves_crlf_fixture_parity() {
     .expect("weaken test");
     fs::write(&fx, b"mutated\n").expect("mutate fixture");
     let fail = verify_guard(&dir, false, true, false);
-    assert_eq!(fail.ok, false);
+    assert!(!fail.ok);
     let has_code = |c: &str| fail.violations.iter().any(|v| v.code == c);
-    assert_eq!(has_code("WEAK_ASSERTION"), true);
-    assert_eq!(has_code("STRICT_ASSERTIONS_DROPPED"), true);
-    assert_eq!(has_code("FIXTURE_MODIFIED"), true);
+    assert!(has_code("WEAK_ASSERTION"));
+    assert!(has_code("STRICT_ASSERTIONS_DROPPED"));
+    assert!(has_code("FIXTURE_MODIFIED"));
 
     let _ = fs::remove_dir_all(&dir);
 }
@@ -96,15 +96,15 @@ fn oracle_preserves_int64_float_lexeme_and_ascii_escape() {
         true,
         "s",
     );
-    assert_eq!(int64.is_match, false);
+    assert!(!int64.is_match);
     assert_eq!(int64.diff_class, "JSON_VALUE_MISMATCH");
 
     let num_fmt = classify_byte_diff(br#"{"v":1.0}"#, br#"{"v":1}"#, true, "s");
-    assert_eq!(num_fmt.is_match, false);
+    assert!(!num_fmt.is_match);
     assert_eq!(num_fmt.diff_class, "JSON_NUMERIC_FORMAT_MISMATCH");
 
     let ws = classify_byte_diff(br#"{"a":1}"#, br#"{ "a" : 1 }"#, true, "s");
-    assert_eq!(ws.is_match, true);
+    assert!(ws.is_match);
 
     let esc = classify_byte_diff(
         br#"{"s":"\ud83d\udd25"}"#,
@@ -112,7 +112,7 @@ fn oracle_preserves_int64_float_lexeme_and_ascii_escape() {
         false,
         "s",
     );
-    assert_eq!(esc.is_match, false);
+    assert!(!esc.is_match);
     assert_eq!(esc.diff_class, "JSON_ASCII_ESCAPE_MISMATCH");
 }
 
@@ -121,23 +121,23 @@ fn memory_and_mcp_protocol_work_end_to_end() {
     let dir = make_temp_dir("rc-rs-mem");
     let (added, entry, total) = add_memory_rule(&dir, "Use IndexMap for wire order", Some("byte-parity"))
         .expect("add rule");
-    assert_eq!(added, true);
+    assert!(added);
     assert_eq!(entry.id, "MEM-001");
     assert_eq!(total, 1);
     assert_eq!(list_memory_rules(&dir).len(), 1);
     let (removed, rem_total) = remove_memory_rule(&dir, "MEM-001").expect("remove rule");
-    assert_eq!(removed, true);
+    assert!(removed);
     assert_eq!(rem_total, 0);
 
     let init = handle_mcp_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#)
         .expect("init response");
-    assert_eq!(init.contains(VERSION), true);
-    assert_eq!(init.contains("2025-11-25"), true);
+    assert!(init.contains(VERSION));
+    assert!(init.contains("2025-11-25"));
 
     let list = handle_mcp_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
         .expect("list response");
-    assert_eq!(list.contains("assess_rust_portability"), true);
-    assert_eq!(list.contains("verify_test_guard"), true);
+    assert!(list.contains("assess_rust_portability"));
+    assert!(list.contains("verify_test_guard"));
 
     let _ = fs::remove_dir_all(&dir);
 }
