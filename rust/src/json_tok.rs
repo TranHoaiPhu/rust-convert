@@ -186,13 +186,13 @@ pub fn extract_json_string_field(json_text: &str, key: &str) -> Option<String> {
         match &toks[i] {
             JsonToken::Punct('{') | JsonToken::Punct('[') => depth += 1,
             JsonToken::Punct('}') | JsonToken::Punct(']') => depth -= 1,
-            JsonToken::Str(raw_k) if depth == 1 => {
-                if unescape_json_string(raw_k).as_deref() == Some(key)
-                    && matches!(toks.get(i + 1), Some(JsonToken::Punct(':')))
-                {
-                    if let Some(JsonToken::Str(raw_v)) = toks.get(i + 2) {
-                        return unescape_json_string(raw_v);
-                    }
+            JsonToken::Str(raw_k)
+                if depth == 1
+                    && unescape_json_string(raw_k).as_deref() == Some(key)
+                    && matches!(toks.get(i + 1), Some(JsonToken::Punct(':'))) =>
+            {
+                if let Some(JsonToken::Str(raw_v)) = toks.get(i + 2) {
+                    return unescape_json_string(raw_v);
                 }
             }
             _ => {}
@@ -209,44 +209,44 @@ pub fn extract_json_raw_field(json_text: &str, key: &str) -> Option<String> {
         match &toks[i] {
             JsonToken::Punct('{') | JsonToken::Punct('[') => depth += 1,
             JsonToken::Punct('}') | JsonToken::Punct(']') => depth -= 1,
-            JsonToken::Str(raw_k) if depth == 1 => {
-                if unescape_json_string(raw_k).as_deref() == Some(key)
-                    && matches!(toks.get(i + 1), Some(JsonToken::Punct(':')))
-                {
-                    let start = i + 2;
-                    let first = toks.get(start)?;
-                    match first {
-                        JsonToken::Str(s) => return Some(s.clone()),
-                        JsonToken::Number(n) => return Some(n.clone()),
-                        JsonToken::Bool(b) => return Some(b.to_string()),
-                        JsonToken::Null => return Some("null".to_string()),
-                        JsonToken::Punct('{') | JsonToken::Punct('[') => {
-                            let mut sub = 0i32;
-                            let mut out = String::new();
-                            for t in &toks[start..] {
-                                match t {
-                                    JsonToken::Punct(c @ ('{' | '[')) => {
-                                        sub += 1;
-                                        out.push(*c);
-                                    }
-                                    JsonToken::Punct(c @ ('}' | ']')) => {
-                                        sub -= 1;
-                                        out.push(*c);
-                                        if sub == 0 {
-                                            return Some(out);
-                                        }
-                                    }
-                                    JsonToken::Punct(c) => out.push(*c),
-                                    JsonToken::Str(s) => out.push_str(s),
-                                    JsonToken::Number(n) => out.push_str(n),
-                                    JsonToken::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-                                    JsonToken::Null => out.push_str("null"),
+            JsonToken::Str(raw_k)
+                if depth == 1
+                    && unescape_json_string(raw_k).as_deref() == Some(key)
+                    && matches!(toks.get(i + 1), Some(JsonToken::Punct(':'))) =>
+            {
+                let start = i + 2;
+                let first = toks.get(start)?;
+                match first {
+                    JsonToken::Str(s) => return Some(s.clone()),
+                    JsonToken::Number(n) => return Some(n.clone()),
+                    JsonToken::Bool(b) => return Some(b.to_string()),
+                    JsonToken::Null => return Some("null".to_string()),
+                    JsonToken::Punct('{') | JsonToken::Punct('[') => {
+                        let mut sub = 0i32;
+                        let mut out = String::new();
+                        for t in &toks[start..] {
+                            match t {
+                                JsonToken::Punct(c @ ('{' | '[')) => {
+                                    sub += 1;
+                                    out.push(*c);
                                 }
+                                JsonToken::Punct(c @ ('}' | ']')) => {
+                                    sub -= 1;
+                                    out.push(*c);
+                                    if sub == 0 {
+                                        return Some(out);
+                                    }
+                                }
+                                JsonToken::Punct(c) => out.push(*c),
+                                JsonToken::Str(s) => out.push_str(s),
+                                JsonToken::Number(n) => out.push_str(n),
+                                JsonToken::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+                                JsonToken::Null => out.push_str("null"),
                             }
-                            return None;
                         }
-                        _ => return None,
+                        return None;
                     }
+                    _ => return None,
                 }
             }
             _ => {}

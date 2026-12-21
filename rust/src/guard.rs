@@ -165,7 +165,6 @@ fn inspect_test_file(rel: &str, path: &Path, lang: &str) -> Option<TestFileStats
 }
 
 fn collect_state(
-    root: &Path,
     cur: &Path,
     rel_dir: &str,
     tests: &mut BTreeMap<String, TestFileStats>,
@@ -189,7 +188,7 @@ fn collect_state(
             if IGNORE_DIRS.contains(&name) {
                 continue;
             }
-            collect_state(root, &path, &rel, tests, fixtures);
+            collect_state(&path, &rel, tests, fixtures);
         } else if path.is_file() {
             if is_fixture(&rel, &path) {
                 if let Some(h) = hash_fixture(&path) {
@@ -212,7 +211,7 @@ pub fn lock_guard(root_dir: &Path) -> Result<GuardLockSummary, String> {
     let root = fs::canonicalize(root_dir).unwrap_or_else(|_| root_dir.to_path_buf());
     let mut tests = BTreeMap::new();
     let mut fixtures = BTreeMap::new();
-    collect_state(&root, &root, "", &mut tests, &mut fixtures);
+    collect_state(&root, "", &mut tests, &mut fixtures);
 
     let dir = root.join(STATE_DIR);
     fs::create_dir_all(&dir).map_err(|e| format!("Failed creating .rust-convert: {e}"))?;
@@ -262,7 +261,7 @@ pub fn verify_guard(
     let root = fs::canonicalize(root_dir).unwrap_or_else(|_| root_dir.to_path_buf());
     let mut cur_tests = BTreeMap::new();
     let mut cur_fixtures = BTreeMap::new();
-    collect_state(&root, &root, "", &mut cur_tests, &mut cur_fixtures);
+    collect_state(&root, "", &mut cur_tests, &mut cur_fixtures);
 
     let mut violations = Vec::new();
     for (rel, st) in &cur_tests {

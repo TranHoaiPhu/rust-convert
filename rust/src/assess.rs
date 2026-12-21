@@ -183,7 +183,7 @@ fn load_ignore_prefixes(root: &Path) -> Vec<String> {
         .collect()
 }
 
-fn walk_files(root: &Path, ignores: &[String], out: &mut Vec<(String, PathBuf)>, cur: &Path, rel_dir: &str) {
+fn walk_files(ignores: &[String], out: &mut Vec<(String, PathBuf)>, cur: &Path, rel_dir: &str) {
     let Ok(rd) = fs::read_dir(cur) else {
         return;
     };
@@ -205,7 +205,7 @@ fn walk_files(root: &Path, ignores: &[String], out: &mut Vec<(String, PathBuf)>,
             if ALWAYS_IGNORE_DIRS.contains(&name) || BUILD_OUTPUT_DIRS.contains(&name) {
                 continue;
             }
-            walk_files(root, ignores, out, &path, &rel);
+            walk_files(ignores, out, &path, &rel);
         } else if path.is_file() {
             out.push((rel, path));
         }
@@ -350,7 +350,7 @@ pub fn assess_repository(root_dir: &Path) -> AssessReport {
     let root = fs::canonicalize(root_dir).unwrap_or_else(|_| root_dir.to_path_buf());
     let ignores = load_ignore_prefixes(&root);
     let mut files = Vec::new();
-    walk_files(&root, &ignores, &mut files, &root, "");
+    walk_files(&ignores, &mut files, &root, "");
 
     struct Bucket {
         lang_votes: BTreeMap<String, usize>,
