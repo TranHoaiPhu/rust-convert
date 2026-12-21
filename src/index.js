@@ -12,6 +12,12 @@ export {
   splitCommand,
 } from "./oracle/diff-oracle.js";
 export { addMemoryRule, formatMemoryForHook, listMemoryRules, removeMemoryRule } from "./memory/ledger.js";
+export {
+  MCP_TOOLS,
+  SUPPORTED_PROTOCOL_VERSIONS,
+  handleMcpRequest,
+  startMcpServer,
+} from "./mcp/server.js";
 export { HARNESS_TARGETS, installSkills, listBundledSkills } from "./installer/harnesses.js";
 export { validatePluginRepository } from "./validator/plugin-check.js";
 export {

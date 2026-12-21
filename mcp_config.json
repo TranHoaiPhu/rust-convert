@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "rust-convert": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "rust-convert",
+        "--mcp"
+      ]
+    }
+  }
+}

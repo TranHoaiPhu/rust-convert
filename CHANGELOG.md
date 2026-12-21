@@ -2,6 +2,14 @@
 
 All notable changes to `rust-convert` are documented in this file.
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- Zero-dependency JSON-RPC 2.0 stdio MCP server (`rust-convert --mcp` / `rust-convert mcp`) with protocol version negotiation (`2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`), NDJSON and `Content-Length` framing, and 5 tools (`assess_rust_portability`, `plan_rust_migration`, `verify_test_guard`, `run_diff_oracle`, `manage_memory_rules`).
+- Official MCP Registry (`server.json`, `package.json` `mcpName`), Glama (`glama.json`), Smithery (`smithery.yaml`), `.mcp.json`, `mcp.json`, and full Cursor Marketplace metadata in `.cursor-plugin/plugin.json`.
+- Composite GitHub Action (`action.yml`) with `$GITHUB_STEP_SUMMARY` reporting for `guard` and `assess` modes, plus `.pre-commit-hooks.yaml` and terminal preview (`assets/demo.svg`).
+- Native multi-registry distributions: pure-Python zero-dependency PyPI package (`python/`), pure-Rust zero-dependency `crates.io` library + `rust-convert` & `cargo-rust-convert` binaries (`rust/`), JSR manifest (`jsr.json`), Homebrew tap formula (`TranHoaiPhu/homebrew-tap`), and SHA-pinned GitHub Actions OIDC release workflows.
+
 ## [1.0.0] - 2026-12-07
 
 ### Added

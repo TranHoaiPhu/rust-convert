@@ -1,0 +1,122 @@
+name: "rust-convert Migration & Test Integrity Gate"
+description: "Audit Rust portability (Keep-vs-Port triage) or block test assertion weakening and golden fixture tampering in CI."
+author: "TranHoaiPhu"
+
+branding:
+  icon: "shield"
+  color: "orange"
+
+inputs:
+  mode:
+    description: "Command to run: 'guard' (default) or 'assess'"
+    required: false
+    default: "guard"
+  path:
+    description: "Target repository or directory path"
+    required: false
+    default: "."
+  against:
+    description: "Git ref to anchor guard baseline against (e.g. origin/main) so PRs cannot self-relock"
+    required: false
+    default: ""
+  stateless:
+    description: "Run stateless guard checks when no .rust-convert/guard-lock.json exists ('true' or 'false')"
+    required: false
+    default: "false"
+  allow-test-edits:
+    description: "Allow non-weakening test file edits while still blocking assertion drops ('true' or 'false')"
+    required: false
+    default: "false"
+  allow-fixture-update:
+    description: "Allow intentional golden fixture updates while still blocking deletions ('true' or 'false')"
+    required: false
+    default: "false"
+  json-output:
+    description: "Optional file path to write machine-readable JSON output"
+    required: false
+    default: ""
+  package-version:
+    description: "npm version range of rust-convert to execute (default: 1)"
+    required: false
+    default: "1"
+  node-version:
+    description: "Node.js version to install"
+    required: false
+    default: "24"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Run rust-convert
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_AGAINST: ${{ inputs.against }}
+        INPUT_STATELESS: ${{ inputs.stateless }}
+        INPUT_ALLOW_TEST_EDITS: ${{ inputs.allow-test-edits }}
+        INPUT_ALLOW_FIXTURE_UPDATE: ${{ inputs.allow-fixture-update }}
+        INPUT_JSON_OUTPUT: ${{ inputs.json-output }}
+        INPUT_PKG_VERSION: ${{ inputs.package-version }}
+      run: |
+        set -euo pipefail
+        pkg="rust-convert@${INPUT_PKG_VERSION}"
+        if [ "$INPUT_MODE" = "assess" ]; then
+          if [ -n "$INPUT_JSON_OUTPUT" ]; then
+            npx -y "$pkg" assess "$INPUT_PATH" --json > "$INPUT_JSON_OUTPUT"
+          fi
+          output="$(npx -y "$pkg" assess "$INPUT_PATH")"
+          printf '%s\n' "$output"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### rust-convert assess"
+              echo '```text'
+              printf '%s\n' "$output"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+        elif [ "$INPUT_MODE" = "guard" ]; then
+          args=(guard verify "$INPUT_PATH")
+          if [ -n "$INPUT_AGAINST" ]; then
+            args+=(--against "$INPUT_AGAINST")
+          fi
+          if [ "$INPUT_STATELESS" = "true" ]; then
+            args+=(--stateless)
+          fi
+          if [ "$INPUT_ALLOW_TEST_EDITS" = "true" ]; then
+            args+=(--allow-test-edits)
+          fi
+          if [ "$INPUT_ALLOW_FIXTURE_UPDATE" = "true" ]; then
+            args+=(--allow-fixture-update)
+          fi
+          if [ -n "$INPUT_JSON_OUTPUT" ]; then
+            set +e
+            npx -y "$pkg" "${args[@]}" --json > "$INPUT_JSON_OUTPUT"
+            rc=$?
+            set -e
+            cat "$INPUT_JSON_OUTPUT"
+            exit "$rc"
+          fi
+          set +e
+          output="$(npx -y "$pkg" "${args[@]}" 2>&1)"
+          rc=$?
+          set -e
+          printf '%s\n' "$output"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### rust-convert guard verify"
+              echo '```text'
+              printf '%s\n' "$output"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$rc"
+        else
+          echo "Unsupported mode '$INPUT_MODE'. Use 'guard' or 'assess'." >&2
+          exit 2
+        fi

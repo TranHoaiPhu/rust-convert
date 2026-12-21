@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rust-convert"
+version = "1.1.0"
+description = "Zero-dependency polyglot Rust migration triage, FFI-boundary analyzer, anti-test-weakening guard, redacted differential oracle, and MCP server."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [
+  { name = "Tran Hoai Phu", email = "piotran06@gmail.com" },
+]
+keywords = [
+  "rust",
+  "rust-migration",
+  "python-to-rust",
+  "pyo3",
+  "ffi",
+  "differential-testing",
+  "test-integrity",
+  "mcp",
+  "mcp-server",
+  "coding-agent",
+  "cli",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/TranHoaiPhu/rust-convert"
+Repository = "https://github.com/TranHoaiPhu/rust-convert"
+Issues = "https://github.com/TranHoaiPhu/rust-convert/issues"
+
+[project.scripts]
+rust-convert = "rust_convert.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rust_convert"]

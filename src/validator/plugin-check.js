@@ -187,6 +187,76 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
+  // Optional MCP, JSR, Python, and Rust distribution manifests (validated when present)
+  const serverPath = path.join(root, "server.json");
+  if (fs.existsSync(serverPath)) {
+    try {
+      const srv = JSON.parse(fs.readFileSync(serverPath, "utf8"));
+      if (srv.version !== expectedVersion) {
+        errors.push(`server.json: version "${srv.version}" != "${expectedVersion}"`);
+      }
+      if (pkg.mcpName && srv.name !== pkg.mcpName) {
+        errors.push(`server.json: name "${srv.name}" does not match package.json mcpName "${pkg.mcpName}"`);
+      }
+      const npmEntry = Array.isArray(srv.packages) ? srv.packages.find((p) => p.registryType === "npm") : null;
+      if (npmEntry && npmEntry.version !== expectedVersion) {
+        errors.push(`server.json: npm package version "${npmEntry.version}" != "${expectedVersion}"`);
+      }
+      checks.push("registry:server.json");
+    } catch (err) {
+      errors.push(`server.json: invalid JSON (${err.message})`);
+    }
+  }
+
+  const jsrPath = path.join(root, "jsr.json");
+  if (fs.existsSync(jsrPath)) {
+    try {
+      const jsr = JSON.parse(fs.readFileSync(jsrPath, "utf8"));
+      if (jsr.version !== expectedVersion) {
+        errors.push(`jsr.json: version "${jsr.version}" != "${expectedVersion}"`);
+      }
+      checks.push("registry:jsr.json");
+    } catch (err) {
+      errors.push(`jsr.json: invalid JSON (${err.message})`);
+    }
+  }
+
+  const mcpCfgPath = path.join(root, ".mcp.json");
+  if (fs.existsSync(mcpCfgPath)) {
+    try {
+      const cfg = JSON.parse(fs.readFileSync(mcpCfgPath, "utf8"));
+      if (!cfg?.mcpServers || typeof cfg.mcpServers !== "object") {
+        errors.push(".mcp.json: missing top-level 'mcpServers' object");
+      } else {
+        checks.push("mcp:.mcp.json");
+      }
+    } catch (err) {
+      errors.push(`.mcp.json: invalid JSON (${err.message})`);
+    }
+  }
+
+  const pyprojectPath = path.join(root, "python", "pyproject.toml");
+  if (fs.existsSync(pyprojectPath)) {
+    const pyText = fs.readFileSync(pyprojectPath, "utf8");
+    const m = /^version\s*=\s*"([^"]+)"/m.exec(pyText);
+    if (!m || m[1] !== expectedVersion) {
+      errors.push(`python/pyproject.toml: version "${m ? m[1] : "missing"}" != "${expectedVersion}"`);
+    } else {
+      checks.push("registry:python/pyproject.toml");
+    }
+  }
+
+  const cargoPath = path.join(root, "rust", "Cargo.toml");
+  if (fs.existsSync(cargoPath)) {
+    const rsText = fs.readFileSync(cargoPath, "utf8");
+    const m = /^version\s*=\s*"([^"]+)"/m.exec(rsText);
+    if (!m || m[1] !== expectedVersion) {
+      errors.push(`rust/Cargo.toml: version "${m ? m[1] : "missing"}" != "${expectedVersion}"`);
+    } else {
+      checks.push("registry:rust/Cargo.toml");
+    }
+  }
+
   const skillsDir = path.join(root, "skills");
   if (!fs.existsSync(skillsDir)) {
     errors.push("Missing skills/ directory");

@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import rustConvertPiExtension from "../extensions/pi-rust-convert.js";
+import { VERSION } from "../src/constants.js";
 import { installSkills, listBundledSkills } from "../src/installer/harnesses.js";
 import { validatePluginRepository } from "../src/validator/plugin-check.js";
 
@@ -166,7 +167,7 @@ test("CLI binary runs assess, plan, guard, doctor, install --list, and rejects i
   const runCli = (...args) =>
     spawnSync(process.execPath, [CLI_BIN, ...args], { encoding: "utf8", windowsHide: true });
 
-  assert.equal(runCli("--version").stdout.trim(), "1.0.0");
+  assert.equal(runCli("--version").stdout.trim(), VERSION);
 
   const doc = runCli("doctor", REPO_ROOT);
   assert.equal(doc.status, 0);

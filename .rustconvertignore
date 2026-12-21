@@ -1,2 +1,4 @@
-# Exclude standalone demo fixture when assessing rust-convert itself.
+# Exclude standalone demo fixture and parallel Python/Rust registry packages when dogfooding rust-convert itself.
 examples/
+python/
+rust/

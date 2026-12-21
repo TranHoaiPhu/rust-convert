@@ -1,0 +1,22 @@
+{
+  "name": "@tranhoaiphu/rust-convert",
+  "version": "1.1.0",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.js",
+    "./assess": "./src/analyzer/assess.js",
+    "./plan": "./src/planner/migration-plan.js",
+    "./guard": "./src/guard/integrity-guard.js",
+    "./oracle": "./src/oracle/diff-oracle.js",
+    "./memory": "./src/memory/ledger.js",
+    "./mcp": "./src/mcp/server.js"
+  },
+  "publish": {
+    "include": [
+      "src/**/*.js",
+      "package.json",
+      "README.md",
+      "LICENSE"
+    ]
+  }
+}

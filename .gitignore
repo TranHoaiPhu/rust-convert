@@ -5,3 +5,11 @@ coverage/
 *.tgz
 .rust-convert-tmp/
 tmp/
+python/dist/
+python/build/
+python/*.egg-info/
+python/src/*.egg-info/
+python/.pytest_cache/
+**/__pycache__/
+*.pyc
+rust/target/

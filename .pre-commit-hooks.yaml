@@ -1,0 +1,16 @@
+- id: rust-convert-guard
+  name: rust-convert guard verify
+  description: Block test assertion weakening, skipped/commented tests, stub macros, and golden fixture tampering.
+  entry: rust-convert guard verify . --stateless
+  language: python
+  additional_dependencies: []
+  pass_filenames: false
+  always_run: true
+
+- id: rust-convert-guard-node
+  name: rust-convert guard verify (Node)
+  description: Run rust-convert guard verify via Node.js CLI against locked baseline or stateless rules.
+  entry: rust-convert guard verify .
+  language: node
+  pass_filenames: false
+  always_run: true

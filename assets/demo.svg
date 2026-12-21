@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 468" width="820" height="468" role="img" aria-labelledby="title desc">
+  <title id="title">rust-convert terminal output</title>
+  <desc id="desc">Terminal output showing rust-convert assess classifying a polyglot service into port-hot-path, port-batch-ffi, keep-in-host, and blocked, followed by guard verify catching assertion weakening.</desc>
+  <defs>
+    <style>
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        font-size: 12.5px;
+        white-space: pre;
+      }
+      .titlebar {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+        font-size: 12px;
+        fill: #8b949e;
+      }
+      .fg { fill: #e6edf3; }
+      .dim { fill: #8b949e; }
+      .bold { font-weight: 700; fill: #f0f6fc; }
+      .amber { fill: #f0a442; font-weight: 700; }
+      .green { fill: #3fb950; font-weight: 600; }
+      .red { fill: #f85149; font-weight: 600; }
+      .blue { fill: #58a6ff; font-weight: 600; }
+      .yellow { fill: #d29922; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="820" height="468" rx="10" ry="10" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+  <path d="M0 10 Q0 0 10 0 H810 Q820 0 820 10 V36 H0 Z" fill="#161b22"/>
+  <line x1="0" y1="36" x2="820" y2="36" stroke="#30363d" stroke-width="1"/>
+  <circle cx="20" cy="18" r="6" fill="#ff5f56"/>
+  <circle cx="40" cy="18" r="6" fill="#ffbd2e"/>
+  <circle cx="60" cy="18" r="6" fill="#27c93f"/>
+  <text x="410" y="22" text-anchor="middle" class="titlebar">npx rust-convert assess examples/polyglot-service</text>
+
+  <text x="22" y="62" class="mono"><tspan class="green">$</tspan><tspan class="fg"> npx rust-convert assess examples/polyglot-service</tspan></text>
+  <text x="22" y="88" class="mono bold">rust-convert assess v1.1.0</text>
+  <text x="22" y="106" class="mono fg">Recommendation: <tspan class="amber">selective-migration</tspan>   Languages: python(5), typescript(1)</text>
+  <text x="22" y="124" class="mono dim">Units: 6 total | port-hot-path: 1 | port-batch-ffi: 2 | keep-in-host: 2 | blocked: 1</text>
+
+  <text x="22" y="152" class="mono bold">Unit Verdicts</text>
+  <text x="22" y="172" class="mono fg">  <tspan class="green">[PORT-HOT-PATH]</tspan>  src/stream_router  <tspan class="dim">(python, wave=1, score=61/100)</tspan></text>
+  <text x="22" y="189" class="mono dim">    Strategy: full-hot-path (standalone binary / axum or clap front-door)</text>
+  <text x="22" y="206" class="mono yellow">    Traps:    FFI-CHATTER-STREAM(2), PY-FLOOR-DIV(2), PY-JSON-ASCII(2), PY-BANKER-ROUND(1)</text>
+
+  <text x="22" y="228" class="mono fg">  <tspan class="blue">[PORT-BATCH-FFI]</tspan> src/batch_packer   <tspan class="dim">(python, PyO3 coarse batch, score=80/100)</tspan></text>
+  <text x="22" y="246" class="mono fg">  <tspan class="blue">[PORT-BATCH-FFI]</tspan> src/text_codec     <tspan class="dim">(typescript, napi-rs batch, JS-UTF16-INDEX(3))</tspan></text>
+  <text x="22" y="264" class="mono fg">  <tspan class="dim">[KEEP-IN-HOST]</tspan>   src/embeddings     <tspan class="dim">Already runs compiled native kernels (NumPy/PyTorch)</tspan></text>
+  <text x="22" y="282" class="mono fg">  <tspan class="dim">[KEEP-IN-HOST]</tspan>   src/db             <tspan class="dim">Coupled to host-only framework (django ORM)</tspan></text>
+  <text x="22" y="300" class="mono fg">  <tspan class="red">[BLOCKED]</tspan>        src/plugins        <tspan class="dim">Dynamic runtime evaluation (eval/exec/importlib)</tspan></text>
+
+  <line x1="22" y1="322" x2="798" y2="322" stroke="#21262d" stroke-width="1"/>
+
+  <text x="22" y="346" class="mono"><tspan class="green">$</tspan><tspan class="fg"> npx rust-convert guard verify . --against origin/main</tspan></text>
+  <text x="22" y="370" class="mono fg">Status: <tspan class="red">FAIL (2 violation(s))</tspan>  <tspan class="dim">| Checked: 12 test file(s), 4 golden fixture(s)</tspan></text>
+  <text x="22" y="390" class="mono red">  [FAIL] STRICT_ASSERTIONS_DROPPED  tests/codec.rs: 8 -> 6 strict assertions</text>
+  <text x="22" y="408" class="mono red">  [FAIL] WEAK_ASSERTION_ADDED       tests/codec.rs:42  assert_eq!(res.is_ok(), true)</text>
+  <text x="22" y="434" class="mono dim">Exit code 1 — PR blocked until exact byte assertions are restored.</text>
+</svg>

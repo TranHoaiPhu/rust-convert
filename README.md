@@ -46,6 +46,10 @@ Porting Python, TypeScript, Go, Java, Ruby, PHP, C#, or C/C++ code to Rust usual
 
 ---
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/demo.svg" alt="rust-convert terminal preview showing Keep-vs-Port triage and guard verify catching assertion weakening" width="820" />
+</p>
+
 ## How It Works
 
 <p align="center">
@@ -65,6 +69,41 @@ Run `npx rust-convert assess .` and `npx rust-convert plan .`. Tell me honestly 
 ---
 
 ## Install
+
+### Package Managers & Native Binaries (Node, Python, Rust, Homebrew, JSR)
+
+```bash
+# Node.js (npm)
+npx rust-convert assess .
+
+# Python (PyPI / uv)
+uvx rust-convert assess .
+pip install rust-convert
+
+# Rust (crates.io — also installs `cargo rust-convert` subcommand)
+cargo install rust-convert
+
+# Homebrew (macOS / Linux)
+brew install TranHoaiPhu/tap/rust-convert
+
+# Deno / JSR
+deno add jsr:@tranhoaiphu/rust-convert
+```
+
+### MCP Server (Claude Code, Cursor, Windsurf, VS Code, Codex)
+
+Runs offline as a zero-dependency stdio JSON-RPC 2.0 MCP server (`assess_rust_portability`, `plan_rust_migration`, `verify_test_guard`, `run_diff_oracle`, `manage_memory_rules`):
+
+```json
+{
+  "mcpServers": {
+    "rust-convert": {
+      "command": "npx",
+      "args": ["-y", "rust-convert", "--mcp"]
+    }
+  }
+}
+```
 
 ### Claude Code
 
@@ -219,9 +258,9 @@ Read-only reviewer personas in `agents/`: [`portability-skeptic.md`](https://git
 
 ---
 
-## GitHub Actions CI Integration
+## GitHub Actions & `pre-commit` CI Integration
 
-Commit `.rust-convert/guard-lock.json` on your main branch before opening migration PRs, then verify PRs against `origin/main` so re-locking in a PR cannot hide weakened tests:
+Commit `.rust-convert/guard-lock.json` on your main branch before opening migration PRs, then enforce the gate with the bundled composite GitHub Action (`action.yml`):
 
 ```yaml
 name: Rust Migration Integrity Gate
@@ -234,11 +273,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: TranHoaiPhu/rust-convert@v1
         with:
-          node-version: "22"
-      - name: Verify zero assertion weakening or fixture tampering
-        run: npx rust-convert@1 guard verify . --against origin/main
+          mode: guard
+          against: origin/main
+```
+
+Or run locally on every commit via [`pre-commit`](https://pre-commit.com) (`.pre-commit-hooks.yaml`):
+
+```yaml
+repos:
+  - repo: https://github.com/TranHoaiPhu/rust-convert
+    rev: v1.1.0
+    hooks:
+      - id: rust-convert-guard
 ```
 
 ## Support & Sponsor
@@ -253,6 +301,11 @@ jobs:
 ## Acknowledgments
 
 Skill structure, anti-rationalization tables, and TDD-style pressure-testing conventions draw inspiration from [obra/superpowers](https://github.com/obra/superpowers).
+
+## Related Tools
+
+- [cachescope](https://github.com/TranHoaiPhu/cachescope) — Offline prompt cache analyzer, miss debugger, and 5m vs 1h TTL ROI simulator for Claude Code, Pi, and Codex CLI.
+- [hardenship](https://github.com/TranHoaiPhu/hardenship) — Zero-dependency defensive SAST, secret scanner, `dist/` release-artifact gate, and 5-layer hardening plugin.
 
 ## License
 

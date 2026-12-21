@@ -8,6 +8,7 @@ import { lockGuard, verifyGuard } from "../src/guard/integrity-guard.js";
 import { HARNESS_TARGETS, installSkills } from "../src/installer/harnesses.js";
 import { addMemoryRule, listMemoryRules, removeMemoryRule } from "../src/memory/ledger.js";
 import { loadCasesJsonl, runCliOracle, runHttpOracle } from "../src/oracle/diff-oracle.js";
+import { startMcpServer } from "../src/mcp/server.js";
 import { buildMigrationPlan } from "../src/planner/migration-plan.js";
 import {
   formatAssessTerminal,
@@ -64,6 +65,9 @@ Usage:
 
   ${TOOL_NAME} doctor [dir] [--json]
       Validate multi-harness plugin manifests, Pi extension paths, hooks, and SKILL.md files.
+
+  ${TOOL_NAME} --mcp | ${TOOL_NAME} mcp
+      Run as a zero-dependency JSON-RPC 2.0 stdio MCP server exposing assess, plan, guard, oracle, and memory tools.
 `);
 }
 
@@ -91,6 +95,8 @@ function parseFlags(argv) {
       flags.help = true;
     } else if (arg === "--version" || arg === "-v") {
       flags.version = true;
+    } else if (arg === "--mcp") {
+      flags.mcp = true;
     } else if (arg === "--json") {
       flags.json = true;
     } else if (arg === "--redact") {
@@ -211,6 +217,10 @@ async function main() {
     return;
   }
   const [command, ...rest] = flags._;
+  if (flags.mcp || command === "mcp") {
+    startMcpServer();
+    return;
+  }
   if (!command || flags.help) {
     printHelp();
     return;

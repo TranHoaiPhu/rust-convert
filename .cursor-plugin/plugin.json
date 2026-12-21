@@ -1,8 +1,33 @@
 {
+  "$schema": "https://cursor.com/schemas/cursor-plugin/plugin.json",
   "name": "rust-convert",
+  "displayName": "Rust Convert",
   "description": "Assess any codebase for Rust portability, separate convertible hot paths from host-only layers, prevent test assertion weakening, and verify ports with a privacy-preserving 3-loop differential oracle.",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "publisher": "TranHoaiPhu",
   "author": {
-    "name": "Tran Hoai Phu"
-  }
+    "name": "Tran Hoai Phu",
+    "email": "piotran06@gmail.com"
+  },
+  "homepage": "https://github.com/TranHoaiPhu/rust-convert",
+  "repository": "https://github.com/TranHoaiPhu/rust-convert",
+  "license": "MIT",
+  "logo": "assets/logo-512.png",
+  "category": "Developer Tools",
+  "keywords": [
+    "rust",
+    "rust-migration",
+    "python-to-rust",
+    "typescript-to-rust",
+    "ffi",
+    "pyo3",
+    "napi-rs",
+    "differential-testing",
+    "test-integrity"
+  ],
+  "skills": "skills/**/SKILL.md",
+  "agents": "agents/*.md",
+  "commands": "commands/*.md",
+  "hooks": "hooks/hooks.json",
+  "mcpServers": ".mcp.json"
 }

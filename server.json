@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.TranHoaiPhu/rust-convert",
+  "title": "rust-convert",
+  "description": "Zero-dependency polyglot Rust migration triage, anti-test-weakening guard, and redacted byte-level differential oracle for coding agents.",
+  "version": "1.1.0",
+  "websiteUrl": "https://github.com/TranHoaiPhu/rust-convert",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/TranHoaiPhu/rust-convert/main/assets/logo-512.png",
+      "mimeType": "image/png"
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/TranHoaiPhu/rust-convert",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "rust-convert",
+      "version": "1.1.0",
+      "runtimeHint": "npx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "--mcp"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

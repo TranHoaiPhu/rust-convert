@@ -1,0 +1,26 @@
+[package]
+name = "rust-convert"
+version = "1.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Tran Hoai Phu <piotran06@gmail.com>"]
+description = "Zero-dependency polyglot Rust migration triage, FFI-boundary analyzer, anti-test-weakening guard, differential oracle, and MCP server."
+repository = "https://github.com/TranHoaiPhu/rust-convert"
+readme = "README.md"
+keywords = ["rust-migration", "ffi", "mcp", "differential-testing", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+exclude = ["target/"]
+
+[lib]
+name = "rust_convert"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rust-convert"
+path = "src/main.rs"
+
+[[bin]]
+name = "cargo-rust-convert"
+path = "src/bin/cargo-rust-convert.rs"
+
+[dependencies]
