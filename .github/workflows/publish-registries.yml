@@ -86,7 +86,7 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           PKG_VERSION="$(grep -m1 '^version' rust/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
-          if curl -fsSL "https://crates.io/api/v1/crates/rust-convert/${PKG_VERSION}" >/dev/null 2>&1; then
+          if curl -fsSL -A "rust-convert-release-bot (https://github.com/TranHoaiPhu/rust-convert)" "https://crates.io/api/v1/crates/rust-convert/${PKG_VERSION}" >/dev/null 2>&1; then
             echo "rust-convert@${PKG_VERSION} is already published on crates.io; skipping."
             exit 0
           fi

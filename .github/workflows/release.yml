@@ -40,7 +40,14 @@ jobs:
         run: npm pack --dry-run
 
       - name: Publish to npm with Provenance (OIDC Trusted Publishing)
-        run: npm publish --provenance --access public
+        run: |
+          PKG_VER="$(node -p "require('./package.json').version")"
+          PUBLISHED="$(npm view "rust-convert@${PKG_VER}" version 2>/dev/null || true)"
+          if [ "$PUBLISHED" = "$PKG_VER" ]; then
+            echo "rust-convert@${PKG_VER} is already published on npm; skipping."
+          else
+            npm publish --provenance --access public
+          fi
 
   publish-mcp-registry:
     needs: publish-npm
@@ -60,5 +67,11 @@ jobs:
       - name: Validate and publish to Official MCP Registry via OIDC
         run: |
           ./mcp-publisher validate
+          PKG_VER="$(jq -r .version server.json)"
+          ENC_NAME="$(jq -r '.name | @uri' server.json)"
+          if curl -fsSL "https://registry.modelcontextprotocol.io/v0.1/servers/${ENC_NAME}/versions/${PKG_VER}" >/dev/null 2>&1; then
+            echo "${ENC_NAME}@${PKG_VER} is already published on Official MCP Registry; skipping."
+            exit 0
+          fi
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish

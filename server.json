@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.TranHoaiPhu/rust-convert",
   "title": "rust-convert",
-  "description": "Zero-dependency polyglot Rust migration triage, anti-test-weakening guard, and redacted byte-level differential oracle for coding agents.",
+  "description": "Polyglot Rust migration triage, anti-test-weakening guard, and redacted byte-level oracle.",
   "version": "1.1.0",
   "websiteUrl": "https://github.com/TranHoaiPhu/rust-convert",
   "icons": [

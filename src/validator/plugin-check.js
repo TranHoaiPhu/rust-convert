@@ -198,6 +198,11 @@ export function validatePluginRepository(rootDir) {
       if (pkg.mcpName && srv.name !== pkg.mcpName) {
         errors.push(`server.json: name "${srv.name}" does not match package.json mcpName "${pkg.mcpName}"`);
       }
+      if (typeof srv.description !== "string" || srv.description.trim().length === 0) {
+        errors.push("server.json: description is missing or empty");
+      } else if (srv.description.length > 100) {
+        errors.push(`server.json: description length ${srv.description.length} exceeds MCP Registry 100-char limit`);
+      }
       const npmEntry = Array.isArray(srv.packages) ? srv.packages.find((p) => p.registryType === "npm") : null;
       if (npmEntry && npmEntry.version !== expectedVersion) {
         errors.push(`server.json: npm package version "${npmEntry.version}" != "${expectedVersion}"`);

@@ -31,10 +31,15 @@ test("validatePluginRepository passes on rust-convert repo and catches manifest 
   try {
     fs.writeFileSync(path.join(badDir, "package.json"), JSON.stringify({ name: "demo", version: "1.0.0" }));
     fs.writeFileSync(path.join(badDir, "plugin.json"), JSON.stringify({ name: "demo", version: "9.9.9", logo: "missing.svg" }));
+    fs.writeFileSync(
+      path.join(badDir, "server.json"),
+      JSON.stringify({ name: "io.github.demo/demo", version: "1.0.0", description: "x".repeat(105) })
+    );
     const badRes = validatePluginRepository(badDir);
     assert.equal(badRes.ok, false);
     assert.ok(badRes.errors.some((e) => e.includes("version")));
     assert.ok(badRes.errors.some((e) => e.includes("missing.svg")));
+    assert.ok(badRes.errors.some((e) => e.includes("server.json") && e.includes("100")));
   } finally {
     fs.rmSync(badDir, { recursive: true, force: true });
   }
