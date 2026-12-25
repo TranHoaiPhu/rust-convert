@@ -35,11 +35,22 @@ test("validatePluginRepository passes on rust-convert repo and catches manifest 
       path.join(badDir, "server.json"),
       JSON.stringify({ name: "io.github.demo/demo", version: "1.0.0", description: "x".repeat(105) })
     );
+    fs.writeFileSync(
+      path.join(badDir, "jsr.json"),
+      JSON.stringify({ name: "@demo/demo", version: "1.0.0", exports: { ".": "./src/missing.js" } })
+    );
+    fs.mkdirSync(path.join(badDir, ".github", "workflows"), { recursive: true });
+    fs.writeFileSync(
+      path.join(badDir, ".github", "workflows", "release.yml"),
+      'on:\n  push:\n    tags:\n      - "v*"\n'
+    );
     const badRes = validatePluginRepository(badDir);
     assert.equal(badRes.ok, false);
     assert.ok(badRes.errors.some((e) => e.includes("version")));
     assert.ok(badRes.errors.some((e) => e.includes("missing.svg")));
     assert.ok(badRes.errors.some((e) => e.includes("server.json") && e.includes("100")));
+    assert.ok(badRes.errors.some((e) => e.includes("jsr.json") && e.includes("missing.js")));
+    assert.ok(badRes.errors.some((e) => e.includes("release.yml") && e.includes("v*.*.*")));
   } finally {
     fs.rmSync(badDir, { recursive: true, force: true });
   }

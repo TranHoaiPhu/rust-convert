@@ -12,8 +12,10 @@
   <a href="https://github.com/TranHoaiPhu/rust-convert/actions/workflows/ci.yml"><img src="https://github.com/TranHoaiPhu/rust-convert/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/rust-convert"><img src="https://img.shields.io/npm/v/rust-convert?color=DC8621" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/rust-convert"><img src="https://img.shields.io/npm/dm/rust-convert?color=DC8621&label=npm%20downloads" alt="npm downloads" /></a>
+  <a href="https://pypi.org/project/rust-convert/"><img src="https://img.shields.io/pypi/v/rust-convert?color=DC8621" alt="PyPI version" /></a>
+  <a href="https://crates.io/crates/rust-convert"><img src="https://img.shields.io/crates/v/rust-convert?color=DC8621" alt="crates.io version" /></a>
+  <a href="https://jsr.io/@tranhoaiphu/rust-convert"><img src="https://jsr.io/badges/@tranhoaiphu/rust-convert" alt="JSR" /></a>
   <a href="https://github.com/TranHoaiPhu/rust-convert/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-DC8621" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D20-DC8621" alt="Node.js >= 20" />
   <img src="https://img.shields.io/badge/dependencies-0-DC8621" alt="Zero Dependencies" />
   <a href="https://github.com/TranHoaiPhu/rust-convert"><img src="https://img.shields.io/github/stars/TranHoaiPhu/rust-convert?style=social" alt="Star rust-convert on GitHub" /></a>
   <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/sponsor-GitHub_Sponsors-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" /></a>

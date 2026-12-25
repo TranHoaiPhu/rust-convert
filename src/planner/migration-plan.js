@@ -1,3 +1,9 @@
+/**
+ * Wave-ordered Rust migration planner generating Keep-in-Host ledgers,
+ * crate substitution matrices, and kill-switch rollout plans.
+ *
+ * @module
+ */
 import { VERDICTS } from "../constants.js";
 import { assessRepository } from "../analyzer/assess.js";
 

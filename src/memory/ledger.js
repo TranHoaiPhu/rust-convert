@@ -1,3 +1,8 @@
+/**
+ * Loop-3 permanent migration rule ledger (`.rust-convert/memory.json` and `RULES.md`).
+ *
+ * @module
+ */
 import fs from "node:fs";
 import path from "node:path";
 import { MEMORY_FILE, RULES_MD_FILE, STATE_DIR } from "../constants.js";
@@ -5,10 +10,12 @@ import { MEMORY_FILE, RULES_MD_FILE, STATE_DIR } from "../constants.js";
 const MAX_RULE_LEN = 300;
 const CONTROL_CHARS_RE = /[\x00-\x1F\x7F]/g;
 
+/** Return the absolute path to `.rust-convert/memory.json` for a repository. */
 export function getMemoryJsonPath(rootDir) {
   return path.join(path.resolve(rootDir), STATE_DIR, MEMORY_FILE);
 }
 
+/** Return the absolute path to `.rust-convert/RULES.md` for a repository. */
 export function getRulesMarkdownPath(rootDir) {
   return path.join(path.resolve(rootDir), STATE_DIR, RULES_MD_FILE);
 }
@@ -75,6 +82,7 @@ function writeLedger(rootDir, ledger) {
   return { jsonPath, mdPath };
 }
 
+/** List all recorded Loop-3 migration rules for a repository. */
 export function listMemoryRules(rootDir) {
   return readLedger(rootDir).rules;
 }
@@ -117,6 +125,7 @@ export function addMemoryRule(rootDir, entry) {
   return { added: true, entry: record, total: ledger.rules.length, ...paths };
 }
 
+/** Remove a recorded rule by ID (for example `MEM-001`) without recycling past IDs. */
 export function removeMemoryRule(rootDir, id) {
   const ledger = readLedger(rootDir);
   const before = ledger.rules.length;

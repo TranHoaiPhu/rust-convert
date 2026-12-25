@@ -226,11 +226,12 @@ def verify_guard(
                     "message": f"Test cases dropped from {binfo.get('testCases', 0)} to {cinfo['testCases']}.",
                 })
 
-        for rel, bhash in base_fixtures.items():
+        for rel, bval in base_fixtures.items():
+            bhash = bval.get("sha256") if isinstance(bval, dict) else bval
             chash = cur_fixtures.get(rel)
             if chash is None:
                 violations.append({"code": "FIXTURE_DELETED", "file": rel, "message": "Locked golden fixture was deleted."})
-            elif not allow_fixture_update and chash != bhash:
+            elif not allow_fixture_update and bhash and chash != bhash:
                 violations.append({"code": "FIXTURE_MODIFIED", "file": rel, "message": "Locked golden fixture hash changed."})
 
     return {

@@ -1,3 +1,9 @@
+/**
+ * Polyglot Rust portability analyzer: classifies units into `port-hot-path`,
+ * `port-batch-ffi`, `keep-in-host`, or `blocked` with FFI-boundary and semantic trap evidence.
+ *
+ * @module
+ */
 import fs from "node:fs";
 import path from "node:path";
 import { SEVERITIES, VERDICTS } from "../constants.js";

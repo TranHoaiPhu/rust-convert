@@ -1,3 +1,9 @@
+/**
+ * Anti-test-weakening and golden-fixture SHA-256 integrity guard.
+ * Supports `--against <git-ref>` anchoring to prevent PR self-relocking.
+ *
+ * @module
+ */
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";

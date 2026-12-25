@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import sys
 import tempfile
@@ -21,7 +22,7 @@ from rust_convert import (  # noqa: E402
     run_cli_oracle,
     verify_guard,
 )
-from rust_convert.mcp_server import handle_mcp_request  # noqa: E402
+from rust_convert.mcp_server import handle_mcp_request, serve_streams  # noqa: E402
 
 
 class RustConvertPythonParityTests(unittest.TestCase):
@@ -121,6 +122,50 @@ class RustConvertPythonParityTests(unittest.TestCase):
             self.assertEqual(init_res["result"]["serverInfo"]["version"], __version__)
             tools_res = handle_mcp_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
             self.assertEqual(len(tools_res["result"]["tools"]), 5)
+
+            # Verify Content-Length and NDJSON framing on serve_streams
+            ping = json.dumps({"jsonrpc": "2.0", "id": 7, "method": "ping"}).encode("utf-8")
+            framed_in = io.BytesIO(f"Content-Length: {len(ping)}\r\n\r\n".encode("ascii") + ping)
+            framed_out = io.BytesIO()
+            self.assertEqual(serve_streams(framed_in, framed_out), 0)
+            raw_out = framed_out.getvalue()
+            self.assertTrue(raw_out.startswith(b"Content-Length: "))
+            self.assertIn(b'"id": 7', raw_out)
+
+    def test_guard_accepts_node_object_fixture_lock_and_catches_deletions(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "tests").mkdir()
+            (d / "fixtures").mkdir()
+            tf = d / "tests" / "test_math.py"
+            fx = d / "fixtures" / "case.golden"
+            tf.write_text("def test_add():\n    assert 2 + 2 == 4\n", encoding="utf-8")
+            fx.write_bytes(b"ok\n")
+
+            lock_guard(d)
+            lp = d / ".rust-convert" / "guard-lock.json"
+            data = json.loads(lp.read_text("utf-8"))
+            # Rewrite fixture entry into Node.js object schema { sha256, bytes, binary }
+            h = data["fixtures"]["fixtures/case.golden"]
+            data["fixtures"]["fixtures/case.golden"] = {"sha256": h, "bytes": 3, "binary": False}
+            lp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+            self.assertEqual(verify_guard(d)["ok"], True)
+
+            # Mutating fixture fails
+            fx.write_bytes(b"tampered\n")
+            res_mod = verify_guard(d)
+            self.assertEqual(res_mod["ok"], False)
+            self.assertIn("FIXTURE_MODIFIED", {v["code"] for v in res_mod["violations"]})
+
+            # Deleting test & fixture fails even with allow_fixture_update=True
+            tf.unlink()
+            fx.unlink()
+            res_del = verify_guard(d, allow_test_edits=True, allow_fixture_update=True)
+            self.assertEqual(res_del["ok"], False)
+            codes = {v["code"] for v in res_del["violations"]}
+            self.assertIn("TEST_FILE_DELETED", codes)
+            self.assertIn("FIXTURE_DELETED", codes)
 
 
 if __name__ == "__main__":

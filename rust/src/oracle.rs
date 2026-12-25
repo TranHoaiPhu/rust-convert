@@ -4,9 +4,46 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use crate::json_tok::{extract_json_string_field, tokenize_json, unescape_json_string, JsonToken};
+use crate::json_tok::{extract_json_string_field, json_escape, tokenize_json, unescape_json_string, JsonToken};
 use crate::sha256::sha256_hex;
 use crate::VERSION;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StderrMode {
+    Exact,
+    Ignore,
+    Normalized,
+}
+
+impl StderrMode {
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        match raw {
+            "exact" => Ok(Self::Exact),
+            "ignore" => Ok(Self::Ignore),
+            "normalized" => Ok(Self::Normalized),
+            other => Err(format!("Invalid --stderr mode \"{other}\". Expected exact, ignore, or normalized.")),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct CliOracleOptions {
+    pub redact: bool,
+    pub ignore_json_whitespace: bool,
+    pub stderr_mode: StderrMode,
+    pub repeat: usize,
+}
+
+impl Default for CliOracleOptions {
+    fn default() -> Self {
+        Self {
+            redact: false,
+            ignore_json_whitespace: false,
+            stderr_mode: StderrMode::Exact,
+            repeat: 1,
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ByteDiffResult {
@@ -150,7 +187,7 @@ pub fn split_command(cmd: &str) -> Vec<String> {
     out
 }
 
-fn run_cmd(argv: &[String], input: &[u8]) -> Result<(i32, Vec<u8>), String> {
+fn run_cmd(argv: &[String], input: &[u8]) -> Result<(i32, Vec<u8>, Vec<u8>), String> {
     let Some((prog, args)) = argv.split_first() else {
         return Err("Empty command".into());
     };
@@ -165,7 +202,24 @@ fn run_cmd(argv: &[String], input: &[u8]) -> Result<(i32, Vec<u8>), String> {
         let _ = stdin.write_all(input);
     }
     let output = child.wait_with_output().map_err(|e| format!("Wait failed: {e}"))?;
-    Ok((output.status.code().unwrap_or(-1), output.stdout))
+    Ok((output.status.code().unwrap_or(-1), output.stdout, output.stderr))
+}
+
+fn stderr_matches(a: &[u8], b: &[u8], mode: StderrMode) -> bool {
+    match mode {
+        StderrMode::Ignore => true,
+        StderrMode::Exact => a == b,
+        StderrMode::Normalized => {
+            let norm = |bytes: &[u8]| {
+                String::from_utf8_lossy(bytes)
+                    .replace("\r\n", "\n")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            norm(a) == norm(b)
+        }
+    }
 }
 
 pub fn run_cli_oracle(
@@ -175,9 +229,29 @@ pub fn run_cli_oracle(
     redact: bool,
     ignore_json_whitespace: bool,
 ) -> Result<OracleReport, String> {
+    run_cli_oracle_with_options(
+        baseline_cmd,
+        candidate_cmd,
+        cases_path,
+        CliOracleOptions {
+            redact,
+            ignore_json_whitespace,
+            stderr_mode: StderrMode::Exact,
+            repeat: 1,
+        },
+    )
+}
+
+pub fn run_cli_oracle_with_options(
+    baseline_cmd: &str,
+    candidate_cmd: &str,
+    cases_path: &Path,
+    opts: CliOracleOptions,
+) -> Result<OracleReport, String> {
     let raw = fs::read_to_string(cases_path).map_err(|e| format!("Failed reading cases: {e}"))?;
     let base_argv = split_command(baseline_cmd);
     let cand_argv = split_command(candidate_cmd);
+    let repeat = opts.repeat.max(1);
     let mut total = 0usize;
     let mut passed = 0usize;
     let mut clusters: BTreeMap<String, usize> = BTreeMap::new();
@@ -192,14 +266,20 @@ pub fn run_cli_oracle(
         }
         total += 1;
         let input = extract_json_string_field(trimmed, "input").unwrap_or_default();
-        let b_res = run_cmd(&base_argv, input.as_bytes());
-        let c_res = run_cmd(&cand_argv, input.as_bytes());
+        let mut b_res = Err("Not executed".to_string());
+        let mut c_res = Err("Not executed".to_string());
+        for _ in 0..repeat {
+            b_res = run_cmd(&base_argv, input.as_bytes());
+            c_res = run_cmd(&cand_argv, input.as_bytes());
+        }
         match (b_res, c_res) {
-            (Ok((b_rc, b_out)), Ok((c_rc, c_out))) => {
+            (Ok((b_rc, b_out, b_err)), Ok((c_rc, c_out, c_err))) => {
                 if b_rc != c_rc {
                     *clusters.entry(format!("EXIT_CODE_MISMATCH:{b_rc}_VS_{c_rc}")).or_insert(0) += 1;
+                } else if !stderr_matches(&b_err, &c_err, opts.stderr_mode) {
+                    *clusters.entry("STDERR_MISMATCH".into()).or_insert(0) += 1;
                 } else {
-                    let diff = classify_byte_diff(&b_out, &c_out, ignore_json_whitespace, "rust-convert");
+                    let diff = classify_byte_diff(&b_out, &c_out, opts.ignore_json_whitespace, "rust-convert");
                     if diff.is_match {
                         passed += 1;
                     } else {
@@ -213,7 +293,25 @@ pub fn run_cli_oracle(
         }
     }
 
-    Ok(OracleReport { ok: passed == total, redacted: redact, total_cases: total, passed_cases: passed, clusters })
+    Ok(OracleReport { ok: passed == total, redacted: opts.redact, total_cases: total, passed_cases: passed, clusters })
+}
+
+pub fn format_oracle_json(r: &OracleReport) -> String {
+    let clusters_json = r
+        .clusters
+        .iter()
+        .map(|(k, v)| format!("{}:{v}", json_escape(k)))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"{{"tool":"rust-convert","version":{},"mode":"cli","ok":{},"redacted":{},"totalCases":{},"passedCases":{},"clusters":{{{}}}}}"#,
+        json_escape(VERSION),
+        if r.ok { "true" } else { "false" },
+        if r.redacted { "true" } else { "false" },
+        r.total_cases,
+        r.passed_cases,
+        clusters_json
+    )
 }
 
 pub fn format_oracle_terminal(r: &OracleReport) -> String {

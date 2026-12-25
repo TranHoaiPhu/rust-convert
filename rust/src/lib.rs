@@ -16,7 +16,7 @@ pub fn run_cli<I: IntoIterator<Item = String>>(args_iter: I) -> i32 {
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
             "rust-convert v{VERSION} - Polyglot Rust migration triage, guard, differential oracle, and MCP server.\n\n\
-Usage:\n  rust-convert assess [dir] [--json] [-o <file>]\n  rust-convert plan [dir] [-o <file>]\n  rust-convert guard lock [dir]\n  rust-convert guard verify [dir] [--stateless] [--allow-test-edits] [--allow-fixture-update]\n  rust-convert oracle --baseline <cmd> --candidate <cmd> --cases <jsonl> [--redact] [--ignore-json-whitespace]\n  rust-convert memory <add|list|remove> [dir] [--rule <text>] [--category <cat>] [--id <MEM-XXX>]\n  rust-convert --mcp"
+Usage:\n  rust-convert assess [dir] [--json] [-o <file>]\n  rust-convert plan [dir] [-o <file>]\n  rust-convert guard lock [dir] [--json]\n  rust-convert guard verify [dir] [--against <git-ref>] [--stateless] [--allow-test-edits] [--allow-fixture-update] [--json]\n  rust-convert oracle --baseline <cmd> --candidate <cmd> --cases <jsonl> [--redact] [--stderr exact|ignore|normalized] [--repeat <n>] [--ignore-json-whitespace] [--json]\n  rust-convert memory <add|list|remove> [dir] [--rule <text>] [--category <cat>] [--id <MEM-XXX>]\n  rust-convert --mcp"
         );
         return 0;
     }
@@ -69,11 +69,15 @@ Usage:\n  rust-convert assess [dir] [--json] [-o <file>]\n  rust-convert plan [d
             match sub {
                 "lock" => match guard::lock_guard(Path::new(target)) {
                     Ok(s) => {
-                        println!(
-                            "Locked guard baseline: {}\nTest files: {} | Strict assertions: {} | Weak assertions: {} | Golden fixtures: {}",
-                            s.lock_path, s.test_files, s.strict_assertions, s.weak_assertions, s.fixture_count
-                        );
-                        0
+                        let text = if args.iter().any(|a| a == "--json") {
+                            format!("{}\n", guard::format_lock_json(&s))
+                        } else {
+                            format!(
+                                "Locked guard baseline: {}\nTest files: {} | Strict assertions: {} | Weak assertions: {} | Golden fixtures: {}\n",
+                                s.lock_path, s.test_files, s.strict_assertions, s.weak_assertions, s.fixture_count
+                            )
+                        };
+                        write_out(&text, out_opt.as_deref())
                     }
                     Err(e) => {
                         eprintln!("Error: {e}");
@@ -84,8 +88,22 @@ Usage:\n  rust-convert assess [dir] [--json] [-o <file>]\n  rust-convert plan [d
                     let stateless = args.iter().any(|a| a == "--stateless");
                     let allow_te = args.iter().any(|a| a == "--allow-test-edits");
                     let allow_fx = args.iter().any(|a| a == "--allow-fixture-update");
-                    let rep = guard::verify_guard(Path::new(target), stateless, allow_te, allow_fx);
-                    print!("{}", guard::format_guard_terminal(&rep));
+                    let against = flag_val("--against");
+                    let rep = guard::verify_guard_with_options(
+                        Path::new(target),
+                        guard::GuardVerifyOptions {
+                            stateless,
+                            allow_test_edits: allow_te,
+                            allow_fixture_update: allow_fx,
+                            against_ref: against.as_deref(),
+                        },
+                    );
+                    let text = if args.iter().any(|a| a == "--json") {
+                        format!("{}\n", guard::format_guard_json(&rep))
+                    } else {
+                        guard::format_guard_terminal(&rep)
+                    };
+                    let _ = write_out(&text, out_opt.as_deref());
                     if rep.ok { 0 } else { 1 }
                 }
                 _ => {
@@ -104,9 +122,44 @@ Usage:\n  rust-convert assess [dir] [--json] [-o <file>]\n  rust-convert plan [d
             }
             let redact = args.iter().any(|a| a == "--redact");
             let ignore_ws = args.iter().any(|a| a == "--ignore-json-whitespace");
-            match oracle::run_cli_oracle(&base, &cand, Path::new(&cases), redact, ignore_ws) {
+            let stderr_mode = match flag_val("--stderr") {
+                Some(raw) => match oracle::StderrMode::parse(&raw) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        eprintln!("Error: {e}");
+                        return 1;
+                    }
+                },
+                None => oracle::StderrMode::Exact,
+            };
+            let repeat = match flag_val("--repeat") {
+                Some(raw) => match raw.parse::<usize>() {
+                    Ok(n) if n >= 1 => n,
+                    _ => {
+                        eprintln!("Error: invalid --repeat value \"{raw}\" (must be >= 1).");
+                        return 1;
+                    }
+                },
+                None => 1,
+            };
+            match oracle::run_cli_oracle_with_options(
+                &base,
+                &cand,
+                Path::new(&cases),
+                oracle::CliOracleOptions {
+                    redact,
+                    ignore_json_whitespace: ignore_ws,
+                    stderr_mode,
+                    repeat,
+                },
+            ) {
                 Ok(rep) => {
-                    print!("{}", oracle::format_oracle_terminal(&rep));
+                    let text = if args.iter().any(|a| a == "--json") {
+                        format!("{}\n", oracle::format_oracle_json(&rep))
+                    } else {
+                        oracle::format_oracle_terminal(&rep)
+                    };
+                    let _ = write_out(&text, out_opt.as_deref());
                     if rep.ok { 0 } else { 1 }
                 }
                 Err(e) => {

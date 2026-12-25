@@ -3,7 +3,7 @@ name: Publish Registries
 on:
   push:
     tags:
-      - "v*"
+      - "v*.*.*"
   workflow_dispatch:
     inputs:
       publish_jsr:

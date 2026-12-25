@@ -1,3 +1,9 @@
+/**
+ * Byte-level CLI and HTTP differential oracle with exact JSON tokenization,
+ * int64/float lexeme preservation, and salted-hash `--redact` output.
+ *
+ * @module
+ */
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";

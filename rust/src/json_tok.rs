@@ -178,6 +178,30 @@ pub fn tokenize_json(text: &str) -> Option<Vec<JsonToken>> {
     }
 }
 
+/// Extract all top-level keys of a JSON object in appearance order.
+pub fn extract_json_object_keys(json_text: &str) -> Vec<String> {
+    let Some(toks) = tokenize_json(json_text) else {
+        return Vec::new();
+    };
+    let mut keys = Vec::new();
+    let mut depth = 0i32;
+    for i in 0..toks.len() {
+        match &toks[i] {
+            JsonToken::Punct('{') | JsonToken::Punct('[') => depth += 1,
+            JsonToken::Punct('}') | JsonToken::Punct(']') => depth -= 1,
+            JsonToken::Str(raw_k)
+                if depth == 1 && matches!(toks.get(i + 1), Some(JsonToken::Punct(':'))) =>
+            {
+                if let Some(k) = unescape_json_string(raw_k) {
+                    keys.push(k);
+                }
+            }
+            _ => {}
+        }
+    }
+    keys
+}
+
 /// Extract a top-level string field from a flat/nested JSON object string (used for JSON-RPC & JSONL).
 pub fn extract_json_string_field(json_text: &str, key: &str) -> Option<String> {
     let toks = tokenize_json(json_text)?;

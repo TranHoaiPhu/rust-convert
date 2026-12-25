@@ -220,9 +220,28 @@ export function validatePluginRepository(rootDir) {
       if (jsr.version !== expectedVersion) {
         errors.push(`jsr.json: version "${jsr.version}" != "${expectedVersion}"`);
       }
+      if (jsr.exports && typeof jsr.exports === "object") {
+        for (const [subpath, target] of Object.entries(jsr.exports)) {
+          if (typeof target === "string" && !fs.existsSync(path.join(root, target))) {
+            errors.push(`jsr.json: export "${subpath}" target missing (${target})`);
+          }
+        }
+      }
       checks.push("registry:jsr.json");
     } catch (err) {
       errors.push(`jsr.json: invalid JSON (${err.message})`);
+    }
+  }
+
+  for (const wfRel of [".github/workflows/release.yml", ".github/workflows/publish-registries.yml"]) {
+    const wfPath = path.join(root, wfRel);
+    if (fs.existsSync(wfPath)) {
+      const wfText = fs.readFileSync(wfPath, "utf8");
+      if (/^\s*-\s*["']?v\*["']?\s*$/m.test(wfText)) {
+        errors.push(`${wfRel}: tag trigger "v*" matches floating major tags (use "v*.*.*")`);
+      } else {
+        checks.push(`workflow:${wfRel}`);
+      }
     }
   }
 

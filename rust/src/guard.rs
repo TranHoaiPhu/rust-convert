@@ -1,9 +1,12 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use crate::assess::{detect_language, is_test_path, strip_code_noise};
-use crate::json_tok::{extract_json_raw_field, extract_json_string_field, json_escape};
+use crate::json_tok::{
+    extract_json_object_keys, extract_json_raw_field, extract_json_string_field, json_escape,
+};
 use crate::sha256::sha256_hex;
 use crate::VERSION;
 
@@ -252,11 +255,49 @@ pub fn lock_guard(root_dir: &Path) -> Result<GuardLockSummary, String> {
     })
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct GuardVerifyOptions<'a> {
+    pub stateless: bool,
+    pub allow_test_edits: bool,
+    pub allow_fixture_update: bool,
+    pub against_ref: Option<&'a str>,
+}
+
+fn load_lock_from_git(root: &Path, git_ref: &str) -> Result<String, String> {
+    let spec = format!("{git_ref}:{STATE_DIR}/{LOCK_FILE}");
+    let out = Command::new("git")
+        .args(["show", &spec])
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("Failed invoking git show {spec}: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "No {STATE_DIR}/{LOCK_FILE} found at git ref '{git_ref}'."
+        ));
+    }
+    String::from_utf8(out.stdout).map_err(|e| format!("Invalid UTF-8 in git lockfile: {e}"))
+}
+
 pub fn verify_guard(
     root_dir: &Path,
     stateless: bool,
     allow_test_edits: bool,
     allow_fixture_update: bool,
+) -> GuardVerifyReport {
+    verify_guard_with_options(
+        root_dir,
+        GuardVerifyOptions {
+            stateless,
+            allow_test_edits,
+            allow_fixture_update,
+            against_ref: None,
+        },
+    )
+}
+
+pub fn verify_guard_with_options(
+    root_dir: &Path,
+    opts: GuardVerifyOptions<'_>,
 ) -> GuardVerifyReport {
     let root = fs::canonicalize(root_dir).unwrap_or_else(|_| root_dir.to_path_buf());
     let mut cur_tests = BTreeMap::new();
@@ -296,62 +337,96 @@ pub fn verify_guard(
     }
 
     let mut baseline = "stateless".to_string();
-    if !stateless {
-        let lp = root.join(STATE_DIR).join(LOCK_FILE);
-        baseline = lp.display().to_string();
-        match fs::read_to_string(&lp) {
-            Err(_) => {
+    if !opts.stateless {
+        let loaded = if let Some(git_ref) = opts.against_ref {
+            baseline = format!("git:{git_ref}");
+            load_lock_from_git(&root, git_ref).map_err(|msg| ("MISSING_GIT_BASELINE", msg))
+        } else {
+            let lp = root.join(STATE_DIR).join(LOCK_FILE);
+            baseline = lp.display().to_string();
+            fs::read_to_string(&lp).map_err(|_| {
+                (
+                    "MISSING_LOCKFILE",
+                    "No guard-lock.json found. Run `rust-convert guard lock .` first or pass --stateless.".to_string(),
+                )
+            })
+        };
+
+        match loaded {
+            Err((code, msg)) => {
                 violations.push(GuardViolation {
-                    code: "MISSING_LOCKFILE".into(),
+                    code: code.into(),
                     file: baseline.clone(),
-                    message: "No guard-lock.json found. Run `rust-convert guard lock .` first or pass --stateless.".into(),
+                    message: msg,
                 });
             }
             Ok(raw) => {
                 if let Some(tests_obj) = extract_json_raw_field(&raw, "tests") {
-                    for (rel, cur) in &cur_tests {
-                        if let Some(entry_raw) = extract_json_raw_field(&tests_obj, rel) {
-                            let base_hash = extract_json_string_field(&entry_raw, "sha256").unwrap_or_default();
-                            let base_strict: usize = extract_json_raw_field(&entry_raw, "strictAssertions")
-                                .and_then(|s| s.parse().ok())
-                                .unwrap_or(0);
-                            let base_cmt: usize = extract_json_raw_field(&entry_raw, "commentedAssertions")
-                                .and_then(|s| s.parse().ok())
-                                .unwrap_or(0);
-                            if !allow_test_edits && !base_hash.is_empty() && cur.sha256 != base_hash {
-                                violations.push(GuardViolation {
-                                    code: "TEST_FILE_MODIFIED".into(),
-                                    file: rel.clone(),
-                                    message: "Locked test file hash changed.".into(),
-                                });
-                            }
-                            if cur.strict_assertions < base_strict {
-                                violations.push(GuardViolation {
-                                    code: "STRICT_ASSERTIONS_DROPPED".into(),
-                                    file: rel.clone(),
-                                    message: format!("Strict assertions dropped from {base_strict} to {}.", cur.strict_assertions),
-                                });
-                            }
-                            if cur.commented_assertions > base_cmt {
-                                violations.push(GuardViolation {
-                                    code: "ASSERTION_COMMENTED_OUT".into(),
-                                    file: rel.clone(),
-                                    message: format!("Commented assertions increased from {base_cmt} to {}.", cur.commented_assertions),
-                                });
-                            }
+                    for rel in extract_json_object_keys(&tests_obj) {
+                        let Some(entry_raw) = extract_json_raw_field(&tests_obj, &rel) else {
+                            continue;
+                        };
+                        let Some(cur) = cur_tests.get(&rel) else {
+                            violations.push(GuardViolation {
+                                code: "TEST_FILE_DELETED".into(),
+                                file: rel,
+                                message: "Locked test file was deleted.".into(),
+                            });
+                            continue;
+                        };
+                        let base_hash = extract_json_string_field(&entry_raw, "sha256").unwrap_or_default();
+                        let base_strict: usize = extract_json_raw_field(&entry_raw, "strictAssertions")
+                            .and_then(|s| s.parse().ok())
+                            .unwrap_or(0);
+                        let base_cmt: usize = extract_json_raw_field(&entry_raw, "commentedAssertions")
+                            .and_then(|s| s.parse().ok())
+                            .unwrap_or(0);
+                        if !opts.allow_test_edits && !base_hash.is_empty() && cur.sha256 != base_hash {
+                            violations.push(GuardViolation {
+                                code: "TEST_FILE_MODIFIED".into(),
+                                file: rel.clone(),
+                                message: "Locked test file hash changed.".into(),
+                            });
+                        }
+                        if cur.strict_assertions < base_strict {
+                            violations.push(GuardViolation {
+                                code: "STRICT_ASSERTIONS_DROPPED".into(),
+                                file: rel.clone(),
+                                message: format!("Strict assertions dropped from {base_strict} to {}.", cur.strict_assertions),
+                            });
+                        }
+                        if cur.commented_assertions > base_cmt {
+                            violations.push(GuardViolation {
+                                code: "ASSERTION_COMMENTED_OUT".into(),
+                                file: rel,
+                                message: format!("Commented assertions increased from {base_cmt} to {}.", cur.commented_assertions),
+                            });
                         }
                     }
                 }
                 if let Some(fix_obj) = extract_json_raw_field(&raw, "fixtures") {
-                    for (rel, chash) in &cur_fixtures {
-                        if let Some(bhash) = extract_json_string_field(&fix_obj, rel) {
-                            if !allow_fixture_update && *chash != bhash {
-                                violations.push(GuardViolation {
-                                    code: "FIXTURE_MODIFIED".into(),
-                                    file: rel.clone(),
-                                    message: "Locked golden fixture hash changed.".into(),
-                                });
-                            }
+                    for rel in extract_json_object_keys(&fix_obj) {
+                        let bhash = extract_json_string_field(&fix_obj, &rel).or_else(|| {
+                            extract_json_raw_field(&fix_obj, &rel)
+                                .and_then(|obj| extract_json_string_field(&obj, "sha256"))
+                        });
+                        let Some(bhash) = bhash else {
+                            continue;
+                        };
+                        let Some(chash) = cur_fixtures.get(&rel) else {
+                            violations.push(GuardViolation {
+                                code: "FIXTURE_DELETED".into(),
+                                file: rel,
+                                message: "Locked golden fixture was deleted.".into(),
+                            });
+                            continue;
+                        };
+                        if !opts.allow_fixture_update && *chash != bhash {
+                            violations.push(GuardViolation {
+                                code: "FIXTURE_MODIFIED".into(),
+                                file: rel,
+                                message: "Locked golden fixture hash changed.".into(),
+                            });
                         }
                     }
                 }
@@ -367,6 +442,44 @@ pub fn verify_guard(
         checked_fixtures: cur_fixtures.len(),
         violations,
     }
+}
+
+pub fn format_lock_json(s: &GuardLockSummary) -> String {
+    format!(
+        r#"{{"tool":"rust-convert","version":{},"lockPath":{},"testFiles":{},"strictAssertions":{},"weakAssertions":{},"fixtureCount":{}}}"#,
+        json_escape(VERSION),
+        json_escape(&s.lock_path),
+        s.test_files,
+        s.strict_assertions,
+        s.weak_assertions,
+        s.fixture_count
+    )
+}
+
+pub fn format_guard_json(r: &GuardVerifyReport) -> String {
+    let viols = r
+        .violations
+        .iter()
+        .map(|v| {
+            format!(
+                r#"{{"code":{},"file":{},"message":{}}}"#,
+                json_escape(&v.code),
+                json_escape(&v.file),
+                json_escape(&v.message)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"{{"tool":"rust-convert","version":{},"target":{},"ok":{},"baseline":{},"checkedTestFiles":{},"checkedFixtures":{},"violations":[{}]}}"#,
+        json_escape(VERSION),
+        json_escape(&r.target),
+        if r.ok { "true" } else { "false" },
+        json_escape(&r.baseline),
+        r.checked_test_files,
+        r.checked_fixtures,
+        viols
+    )
 }
 
 pub fn format_guard_terminal(r: &GuardVerifyReport) -> String {

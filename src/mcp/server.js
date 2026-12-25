@@ -1,3 +1,9 @@
+/**
+ * Zero-dependency JSON-RPC 2.0 stdio MCP server exposing rust-convert tools.
+ * Supports both newline-delimited JSON and `Content-Length` framing.
+ *
+ * @module
+ */
 import process from "node:process";
 import { assessRepository } from "../analyzer/assess.js";
 import { TOOL_NAME, VERSION } from "../constants.js";
@@ -12,6 +18,7 @@ import {
   formatPlanMarkdown,
 } from "../reporters/formatters.js";
 
+/** MCP protocol versions negotiated by the server in preference order. */
 export const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze([
   "2025-11-25",
   "2025-06-18",
@@ -28,6 +35,7 @@ const READ_ONLY_ANNOTATIONS = Object.freeze({
   openWorldHint: false,
 });
 
+/** Tool definitions exposed through MCP `tools/list`. */
 export const MCP_TOOLS = Object.freeze([
   {
     name: "assess_rust_portability",

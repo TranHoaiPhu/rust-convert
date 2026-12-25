@@ -62,6 +62,14 @@ MCP_TOOLS = [
                 "baseline_url": {"type": "string"},
                 "candidate_url": {"type": "string"},
                 "redact": {"type": "boolean"},
+                "stderr_mode": {"type": "string", "enum": ["exact", "ignore", "normalized"]},
+                "scrub": {"type": "array", "items": {"type": "string"}},
+                "repeat": {"type": "integer"},
+                "ignore_key_order": {"type": "boolean"},
+                "ignore_json_whitespace": {"type": "boolean"},
+                "float_tolerance": {"type": "number"},
+                "compare_headers": {"type": "array", "items": {"type": "string"}},
+                "timeout_ms": {"type": "integer"},
             },
         },
     },
@@ -77,6 +85,7 @@ MCP_TOOLS = [
                 "rule": {"type": "string"},
                 "category": {"type": "string"},
                 "trap": {"type": "string"},
+                "evidence": {"type": "string"},
                 "id": {"type": "string"},
             },
         },
@@ -107,12 +116,28 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any] | None:
                 return {"content": [{"type": "text", "text": "Error: cases_path is required."}], "isError": True}
             cases = load_cases_jsonl(cases_path)
             redact = args.get("redact", True) is not False
+            scrub = [s for s in args.get("scrub", []) if isinstance(s, str)] if isinstance(args.get("scrub"), list) else []
+            compare_headers = (
+                [h.lower() for h in args.get("compare_headers", []) if isinstance(h, str)]
+                if isinstance(args.get("compare_headers"), list)
+                else None
+            )
+            stderr_mode = args.get("stderr_mode") if args.get("stderr_mode") in ("exact", "ignore", "normalized") else "exact"
+            timeout_ms = int(args["timeout_ms"]) if isinstance(args.get("timeout_ms"), (int, float)) and args["timeout_ms"] > 0 else 15000
+            float_tolerance = float(args["float_tolerance"]) if isinstance(args.get("float_tolerance"), (int, float)) and args["float_tolerance"] >= 0 else 0.0
+            repeat = int(args["repeat"]) if isinstance(args.get("repeat"), int) and args["repeat"] >= 1 else 1
             if args.get("mode") == "http":
                 rep = run_http_oracle(
                     baseline_url=args.get("baseline_url", ""),
                     candidate_url=args.get("candidate_url", ""),
                     cases=cases,
                     redact=redact,
+                    float_tolerance=float_tolerance,
+                    ignore_key_order=bool(args.get("ignore_key_order", False)),
+                    ignore_json_whitespace=bool(args.get("ignore_json_whitespace", False)),
+                    scrub_patterns=scrub,
+                    compare_headers=compare_headers,
+                    timeout_ms=timeout_ms,
                 )
             else:
                 rep = run_cli_oracle(
@@ -120,6 +145,13 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any] | None:
                     candidate_cmd=args.get("candidate_cmd", ""),
                     cases=cases,
                     redact=redact,
+                    float_tolerance=float_tolerance,
+                    ignore_key_order=bool(args.get("ignore_key_order", False)),
+                    ignore_json_whitespace=bool(args.get("ignore_json_whitespace", False)),
+                    stderr_mode=stderr_mode,
+                    scrub_patterns=scrub,
+                    repeat=repeat,
+                    timeout_ms=timeout_ms,
                 )
             return {"content": [{"type": "text", "text": format_oracle_terminal(rep)}], "structuredContent": rep, "isError": not rep["ok"]}
         if name == "manage_memory_rules":
@@ -130,7 +162,13 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any] | None:
                 txt = "\n".join(f"{r['id']} [{r['category']}]: {r['rule']}" for r in rules) or "No memory rules recorded."
                 return {"content": [{"type": "text", "text": txt}], "structuredContent": {"rules": rules}, "isError": False}
             if action == "add":
-                res = add_memory_rule(target, rule=args.get("rule", ""), category=args.get("category"), trap=args.get("trap"))
+                res = add_memory_rule(
+                    target,
+                    rule=args.get("rule", ""),
+                    category=args.get("category"),
+                    trap=args.get("trap"),
+                    evidence=args.get("evidence"),
+                )
                 return {"content": [{"type": "text", "text": f"{res['entry']['id']}: {res['entry']['rule']}"}], "structuredContent": res, "isError": False}
             if action == "remove":
                 res = remove_memory_rule(target, str(args.get("id", "")))
@@ -181,20 +219,56 @@ def handle_mcp_request(msg: Any) -> dict[str, Any] | None:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
 
 
-def serve_stdio() -> int:
-    for raw in sys.stdin:
-        line = raw.strip()
-        if not line:
+def _write_framed(out_stream: Any, payload: dict[str, Any], content_length: bool) -> None:
+    body = json.dumps(payload).encode("utf-8")
+    if content_length:
+        out_stream.write(f"Content-Length: {len(body)}\r\n\r\n".encode("ascii") + body)
+    else:
+        out_stream.write(body + b"\n")
+    out_stream.flush()
+
+
+def serve_streams(in_stream: Any, out_stream: Any) -> int:
+    while True:
+        raw = in_stream.readline()
+        if not raw:
+            break
+        line_bytes = raw.strip()
+        if not line_bytes:
             continue
+        low = line_bytes.lower()
+        if low.startswith(b"content-length:"):
+            try:
+                content_len = int(line_bytes.split(b":", 1)[1].strip())
+            except ValueError:
+                continue
+            while True:
+                hdr = in_stream.readline()
+                if not hdr or hdr.strip() == b"":
+                    break
+            body_bytes = in_stream.read(content_len)
+            if not body_bytes:
+                break
+            try:
+                msg = json.loads(body_bytes.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                _write_framed(out_stream, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}, True)
+                continue
+            resp = handle_mcp_request(msg)
+            if resp is not None:
+                _write_framed(out_stream, resp, True)
+            continue
+
         try:
-            msg = json.loads(line)
-        except json.JSONDecodeError as exc:
-            resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}
-            sys.stdout.write(json.dumps(resp) + "\n")
-            sys.stdout.flush()
+            msg = json.loads(line_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            _write_framed(out_stream, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}, False)
             continue
         resp = handle_mcp_request(msg)
         if resp is not None:
-            sys.stdout.write(json.dumps(resp) + "\n")
-            sys.stdout.flush()
+            _write_framed(out_stream, resp, False)
     return 0
+
+
+def serve_stdio() -> int:
+    return serve_streams(sys.stdin.buffer, sys.stdout.buffer)
