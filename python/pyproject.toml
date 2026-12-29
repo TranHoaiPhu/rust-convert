@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rust-convert"
-version = "1.1.0"
+version = "1.1.1"
 description = "Zero-dependency polyglot Rust migration triage, FFI-boundary analyzer, anti-test-weakening guard, redacted differential oracle, and MCP server."
 readme = "README.md"
 requires-python = ">=3.10"

@@ -2,6 +2,18 @@
 
 All notable changes to `rust-convert` are documented in this file.
 
+## [1.1.1] - 2026-12-29
+
+### Added
+- Self-contained pure-Markdown Claude Directory community plugin bundle at `plugins/rust-convert/` (6 skills, 5 slash commands, 4 read-only reviewer agents, and 512x512 PNG icon).
+- Cross-runtime `python -m rust_convert` CLI entrypoint (`python/src/rust_convert/__main__.py`).
+- `@module` JSDoc headers across all 7 JSR entrypoints plus JSR export, workflow tag trigger, and community-bundle checks in `doctor`.
+
+### Fixed
+- Rust crate parity: deleted test/fixture detection (`TEST_FILE_DELETED`, `FIXTURE_DELETED`), cross-runtime Node `guard-lock.json` fixture compatibility, `--against <git-ref>`, `--stderr`/`--repeat`/`--json` CLI flags, and MCP `Content-Length` + NDJSON framing with tool annotations.
+- Python package parity: Node `guard-lock.json` fixture object compatibility plus MCP `Content-Length` + NDJSON framing and full `run_diff_oracle` / `evidence` arguments.
+- Restricted `release.yml` and `publish-registries.yml` tag triggers to semver `"v*.*.*"` so floating major tag updates (`v1`) do not fail `Release`.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

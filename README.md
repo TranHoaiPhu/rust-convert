@@ -286,7 +286,7 @@ Or run locally on every commit via [`pre-commit`](https://pre-commit.com) (`.pre
 ```yaml
 repos:
   - repo: https://github.com/TranHoaiPhu/rust-convert
-    rev: v1.1.0
+    rev: v1.1.1
     hooks:
       - id: rust-convert-guard
 ```

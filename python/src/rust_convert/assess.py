@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 MAX_SCAN_FILE_BYTES = 1024 * 1024
 
 ALWAYS_IGNORE_DIRS = {

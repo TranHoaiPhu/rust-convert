@@ -1,6 +1,6 @@
 {
   "name": "rust-convert",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "mcpName": "io.github.TranHoaiPhu/rust-convert",
   "description": "Polyglot Rust migration triage, FFI-boundary analyzer, privacy-preserving 3-loop differential oracle, anti-test-weakening gate, and MCP server for coding agents.",
   "type": "module",

@@ -3,7 +3,7 @@
   "name": "io.github.TranHoaiPhu/rust-convert",
   "title": "rust-convert",
   "description": "Polyglot Rust migration triage, anti-test-weakening guard, and redacted byte-level oracle.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "websiteUrl": "https://github.com/TranHoaiPhu/rust-convert",
   "icons": [
     {
@@ -19,7 +19,7 @@
     {
       "registryType": "npm",
       "identifier": "rust-convert",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "runtimeHint": "npx",
       "packageArguments": [
         {
