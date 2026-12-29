@@ -1,66 +1,44 @@
 ---
 name: rust-convert-oracle
-description: Use when verifying behavioral parity between a legacy implementation and a Rust port, investigating failing byte diffs, or setting up shadow traffic validation.
+description: Use when verifying behavioral parity between a legacy implementation and a Rust port, investigating failing byte diffs, or setting up differential corpus validation.
 ---
 
-# 3-Loop Differential Oracle Verification
+# 3-Loop Differential Verification Protocol
 
-Code generation is cheap; **verification is the real bottleneck**. Passing a high share of existing unit or integration tests can still hide widespread behavioral divergence on real traffic. Use the original running system as your ground-truth oracle across three loops.
-
-If the optional `rust-convert` CLI is not installed, follow the installation guide at https://github.com/TranHoaiPhu/rust-convert#install or compare legacy vs. candidate outputs byte-for-byte using the same three-loop protocol.
+Code generation is cheap; **verification is the real bottleneck**. Passing existing unit or integration tests can still hide subtle behavioral divergence on edge-case inputs. Compare the legacy implementation and the Rust candidate byte-for-byte across three local verification loops.
 
 ## The 3-Loop Verification Protocol
 
-### Loop 1 — Inner Sandbox (<1s Local Differential Oracle)
+### Loop 1 — Local Deterministic Corpus
 
-Build a deterministic JSONL golden corpus covering real workloads, error paths, empty/null inputs, negative division/modulo, rounding ties (`-2.5, -0.5, 0.5, 2.5`), astral emoji/non-ASCII strings, and key ordering, then run:
+Build a synthetic, deterministic golden corpus (`.jsonl` or test fixtures) covering boundary inputs, error paths, empty/null inputs, negative division/modulo, rounding ties (`-2.5, -0.5, 0.5, 2.5`), non-ASCII/emoji strings, and key ordering. Run both the legacy implementation and the Rust candidate on identical inputs and compare outputs byte-for-byte:
 
-```bash
-rust-convert oracle \
-  --baseline "<legacy command>" \
-  --candidate "<rust command>" \
-  --cases ./oracle/cases.jsonl
-```
-
-- **Fix the largest difference cluster first** (`distinctDifferences` sorted by frequency).
-- Inspect the auto-classified trap (`JSON_ASCII_ESCAPE_MISMATCH`, `JSON_KEY_ORDER_MISMATCH`, `LINE_ENDING_MISMATCH`, `JSON_VALUE_MISMATCH`, `RAW_BYTE_MISMATCH`).
+- **Cluster mismatches and fix the largest class first**, sorted by frequency.
+- Classify each mismatch explicitly: `JSON_ASCII_ESCAPE_MISMATCH`, `JSON_KEY_ORDER_MISMATCH`, `JSON_NUMERIC_FORMAT_MISMATCH`, `LINE_ENDING_MISMATCH`, `JSON_VALUE_MISMATCH`, or `RAW_BYTE_MISMATCH`.
+- Preserve integer and numeric lexeme precision (`9007199254740993` vs. `9007199254740992`, `1.0` vs. `1`).
 - Re-run the failing case, then re-run the full corpus after every fix.
 - **Stop-loss rule:** If 3 consecutive edits to Rust gain zero additional matching cases, stop editing and report the exact remaining diff cluster to the user—a missing domain rule or equivalence decision is likely required.
 
-### Loop 2 — Outer Shadow Replay (Zero-Prompt-Read Privacy)
+### Loop 2 — End-to-End Integration & Redacted Comparison
 
-For HTTP servers, APIs, or production-derived corpora, run the legacy server and Rust candidate on identical requests with **`--redact` enabled**:
+Compare the legacy path and Rust candidate across realistic synthetic or anonymized local integration fixtures:
 
-```bash
-rust-convert oracle --http \
-  --baseline-url http://127.0.0.1:8000 \
-  --candidate-url http://127.0.0.1:8001 \
-  --cases ./oracle/shadow-cases.jsonl \
-  --redact
-```
+- Never require real personal data, credentials, or external network services to verify parity.
+- When diagnosing sensitive or anonymized inputs, inspect strictly **structural metadata**: first differing byte offset, baseline vs. candidate byte lengths, salted hashes, structural diff class, and redacted key paths rather than raw payload text.
 
-- **Zero-Payload-Read rule:** When inputs may contain customer, auth, or production payloads, ALWAYS pass `--redact`. Diagnose mismatches strictly from `firstDiffByte`, `baselineLen`, `candidateLen`, salted SHA-256 prefixes, redacted `jsonPath` (`$.#k0`), and `diffClass` - never log or inspect raw sensitive payloads.
-- Run expensive upstream dependencies (models, external APIs) **once** and feed the captured output stream identically into both legacy and Rust paths so zero nondeterminism and zero double-billing occur.
+### Loop 3 — Project Invariant Notes
 
-### Loop 3 — Permanent Memory Ledger (Never Repeat a Bug Class)
+Whenever you fix a subtle parity bug or receive a code-review correction:
 
-Whenever you fix a subtle parity bug or receive a human PR review correction, immediately record the invariant AND add a permanent regression case:
+1. Add a permanent regression test case covering the exact edge case.
+2. Document the invariant concisely in a user-approved in-repo migration note so future sessions preserve it.
 
-```bash
-rust-convert memory add . \
-  --rule "Escape non-ASCII characters in JSON tool payloads to match Python ensure_ascii=True" \
-  --category byte-parity \
-  --trap PY-JSON-ASCII
-```
+## Never Loosen Verification Silently
 
-Future agent sessions preserve these invariants by reading `.rust-convert/RULES.md` at the start of migration sessions.
-
-## Never Loosen the Oracle Silently
-
-Flags that relax parity (`--float-tolerance`, `--ignore-key-order`, `--ignore-json-whitespace`) require **explicit user approval** recorded in the migration plan. Never pass them on your own to make a red oracle pass.
+Any tolerance that relaxes exact byte parity (float delta, ignored key order, ignored JSON whitespace) requires **explicit user approval** recorded in the migration plan. Never introduce lax comparisons on your own to turn a failing check green.
 
 ## Fresh-Eyes Parity Audit
 
 Before moving to cutover, dispatch the read-only `semantic-parity-auditor` reviewer agent to hunt edge cases not yet in the golden corpus.
 
-Next skill: **REQUIRED SUB-SKILL:** `rust-convert-guard` (confirm zero test tampering), then `rust-convert-cutover`.
+Next recommended skills: `rust-convert-guard` (confirm zero test tampering), then `rust-convert-cutover`.

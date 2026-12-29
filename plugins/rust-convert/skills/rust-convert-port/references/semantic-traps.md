@@ -4,7 +4,7 @@ Consult the section for your source language BEFORE translating any unit. Every 
 
 ## Python -> Rust
 
-- **JSON ASCII escaping (`PY-JSON-ASCII`):** `json.dumps(obj)` defaults to `ensure_ascii=True`, turning non-ASCII/emoji into `\uXXXX` / surrogate pairs (`\ud83d\udd25`), and uses `(", ", ": ")` separators. `serde_json::to_string` emits raw UTF-8 and compact separators `(",", ":")`. Verify byte parity with `rust-convert oracle`.
+- **JSON ASCII escaping (`PY-JSON-ASCII`):** `json.dumps(obj)` defaults to `ensure_ascii=True`, turning non-ASCII/emoji into `\uXXXX` / surrogate pairs (`\ud83d\udd25`), and uses `(", ", ": ")` separators. `serde_json::to_string` emits raw UTF-8 and compact separators `(",", ":")`. Verify byte-for-byte parity using differential tests.
 - **Floor division & negative modulo (`PY-FLOOR-DIV`):** `-7 // 2 == -4` and `-7 % 2 == 1` (`-7 % -2 == -1`). Rust `/` and `%` truncate toward zero (`-3`, `-1`). `rem_euclid` matches only for positive divisors; write explicit `py_floor_div` and `py_mod` helpers for signed divisors.
 - **Banker's rounding (`PY-BANKER-ROUND`):** `round(2.5) == 2`, `round(0.5) == 0`. Use `f64::round_ties_even()` instead of `f64::round()`.
 - **Arbitrary-precision integers (`PY-BIGINT`):** Python `int` never overflows. Use `checked_*`, `i128`, or `num-bigint` if inputs can exceed `i64::MIN..=i64::MAX`.

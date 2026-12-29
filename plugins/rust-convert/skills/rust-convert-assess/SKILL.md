@@ -7,20 +7,17 @@ description: Use when evaluating whether an existing codebase or module should b
 
 Not every codebase—or every module inside a codebase—belongs in Rust. Your job is to measure first, separate genuine Rust hot paths from host-only layers, and tell the user plainly what **should NOT** be converted.
 
-**Violating the letter of these rules violates their spirit.**
+Follow these assessment gates strictly.
 
 ## Hard Gate
 
 Do **NOT** write Rust starter code, `Cargo.toml`, PyO3/napi-rs snippets, or refactor code during assessment. Complete the assessment, present the Keep-vs-Port breakdown, and wait for scope approval.
 
-## Mandatory Sequence
+## Assessment Sequence
 
-1. **Run the deterministic analyzer first (if installed):**
-   ```bash
-   rust-convert assess .
-   ```
-   Use `--json` if you need structured unit metrics, traps, dependency fits, and wave order. If the optional `rust-convert` CLI is not yet installed, follow the guide at https://github.com/TranHoaiPhu/rust-convert#install or inspect the repository directly against the rubric below.
-2. **Verify every unit against the 4 verdicts** (read the actual `file:line` samples flagged by `assess`—never rubber-stamp static output blindly):
+1. **Inspect the repository directly with built-in file listing, search, and code reading (`Glob`/`Grep`/`Read`):**
+   Inventory source modules, compute-heavy vs. I/O-bound density, UI/ORM/framework glue, streaming or inner loops that could trigger FFI chatter, internal dependency cycles, and language-specific semantic traps with concrete `file:line` evidence.
+2. **Verify every unit against the 4 verdicts** (read the actual source lines before classifying—never guess from filenames alone):
 
 | Verdict | Criteria | Action |
 | --- | --- | --- |
@@ -55,6 +52,6 @@ Do **NOT** write Rust starter code, `Cargo.toml`, PyO3/napi-rs snippets, or refa
 - Recommending Rust for every folder in a polyglot repository
 - Proposing FFI inside a `for token/row/chunk` loop
 - Emitting `.rs` code before scope and boundary approval
-- Guessing portability from filenames without inspecting code or running `rust-convert assess .`
+- Guessing portability from filenames without reading actual source code
 
-Next skill after scope approval: **REQUIRED SUB-SKILL:** `rust-convert-plan`.
+Next recommended skill after scope approval: `rust-convert-plan`.

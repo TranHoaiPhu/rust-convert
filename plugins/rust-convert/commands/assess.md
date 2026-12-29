@@ -2,7 +2,7 @@
 description: Assess a repository for Rust portability, FFI-boundary economics, and honest Keep-vs-Port verdicts.
 ---
 
-Load the `rust-convert-assess` skill and inspect the target path from `$ARGUMENTS` (defaulting to the current repository `.`). If the optional `rust-convert` CLI is installed, run `rust-convert assess <target>`; otherwise apply the skill's triage rubric directly.
+Load the `rust-convert-assess` skill and inspect the target path from `$ARGUMENTS` (defaulting to the current repository `.`) using built-in file listing, search, and code reading tools.
 
 Report:
 1. Overall recommendation (`full-hot-path-migration`, `selective-migration`, `do-not-convert`, or `already-rust`).

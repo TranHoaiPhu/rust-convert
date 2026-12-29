@@ -9,18 +9,15 @@ Design the boundary, verification oracle, dependency substitutions, and rollback
 
 ## Hard Gate
 
-Nothing gets built (`cargo init`, `src/*.rs`, bindings, or dependency installs) until the user approves the migration plan, the Keep-in-Host ledger, and the first wave's target end state.
+Nothing gets built (`cargo init`, `src/*.rs`, bindings, or dependency changes) until the user approves the migration plan, the Keep-in-Host ledger, and the first wave's target end state.
 
 ## Planning Recipe
 
-1. **Generate the measured baseline plan (if `rust-convert` CLI is installed):**
-   ```bash
-   rust-convert plan .
-   ```
-   Review `.rust-convert/RULES.md` (`rust-convert memory list .` if installed) so previously established invariants shape the design. If the optional CLI is not installed, see https://github.com/TranHoaiPhu/rust-convert#install or construct the plan sections below directly from repository inspection.
+1. **Review the measured codebase baseline:**
+   Inspect the module inventory, dependency manifests (`pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml`, etc.), internal imports/cycles, and any existing project migration notes already checked into the repository so established invariants shape the design.
 
 2. **Choose the Boundary Architecture explicitly** (state why rejected alternatives do not fit):
-   - **`strangler-hot-path`:** Rust owns the entry point (CLI binary or HTTP/SSE front-door proxy) and forwards unported routes/commands to the legacy process. Mandatory when hot loops stream per token/event or span multiple tightly coupled modules.
+   - **`strangler-hot-path`:** Rust owns the entry point (CLI binary or service front-door) and forwards unported routes/commands to the legacy process. Mandatory when hot loops stream per token/event or span multiple tightly coupled modules.
    - **`coarse-batch-ffi`:** Host runtime stays the entry point and invokes Rust (`PyO3`, `napi-rs`, `C ABI`, `JNI`, `magnus`) across coarse batch calls with GIL/threadpool release. Specify end state per unit: `replace`, `bindings`, or `scaffold`.
    - **`do-not-convert`:** Recommend keeping the system in the host language if no high-ROI unit exists.
 
@@ -34,9 +31,9 @@ Nothing gets built (`cargo init`, `src/*.rs`, bindings, or dependency installs) 
    3. **Keep-in-Host Ledger** (every excluded module and why it stays)
    4. **Blocked Ledger** (dynamic code / host-only deps requiring redesign or waiver)
    5. **Crate Substitution Matrix** (explicitly flag every `none` and `unknown` fit—never plan to silently hand-roll a missing library)
-   6. **Equivalence Contract** (exact bytes vs normalized whitespace/key order vs `--float-tolerance`; exit codes and error types)
-   7. **Kill-Switch & Rollback Design** (env toggle / routing switch that restores legacy execution in seconds)
-   8. **Pre-Port Gate** (`rust-convert guard lock .` + golden oracle corpus plan)
+   6. **Equivalence Contract** (exact bytes vs. normalized whitespace/key order vs. approved float tolerance; exit codes and error types)
+   7. **Kill-Switch & Rollback Design** (project env flag or routing switch that restores legacy execution in seconds)
+   8. **Pre-Port Gate** (baseline test/fixture SHA-256 snapshot anchored against the base Git commit + golden differential test corpus plan)
 
 5. **Optional fresh-eyes check for multi-wave migrations:**
    Dispatch the read-only `portability-skeptic` and `ffi-boundary-architect` reviewer agents on the draft plan before presenting it to the user.
@@ -46,8 +43,8 @@ Nothing gets built (`cargo init`, `src/*.rs`, bindings, or dependency installs) 
 
 ## Common Mistakes
 
-- **Silently hand-rolling unmapped dependencies:** If a host package has fit `none` or `unknown`, research primary crate docs or keep that surface in host—never assume a drop-in exists.
+- **Silently hand-rolling unmapped dependencies:** If a host package has fit `none` or `unknown`, check primary crate docs or keep that surface in host—never assume a drop-in exists.
 - **Unplanned equivalence bar:** Deciding *after* failures whether float tolerance or JSON ASCII escaping matters leads to ad-hoc test weakening. Lock the equivalence bar in the plan.
 - **Skipping the kill switch:** Every wave must have a zero-redeploy rollback switch until cutover completes.
 
-Next skills after plan approval: **REQUIRED SUB-SKILL:** `rust-convert-guard` (lock baseline first), then `rust-convert-port`.
+Next recommended skills after plan approval: `rust-convert-guard` (record the baseline first), then `rust-convert-port`.
