@@ -26,6 +26,7 @@ test("validatePluginRepository passes on rust-convert repo and catches manifest 
   assert.ok(res.checks.includes("marketplace:.claude-plugin/marketplace.json"));
   assert.ok(res.checks.includes("marketplace:.agents/plugins/marketplace.json"));
   assert.ok(res.checks.includes("pi:extensions:./extensions/pi-rust-convert.js"));
+  assert.ok(res.checks.includes("claude-directory:plugins/rust-convert"));
 
   const badDir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-bad-plugin-"));
   try {

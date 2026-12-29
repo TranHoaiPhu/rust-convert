@@ -245,6 +245,29 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
+  // Optional community-directory pure-Markdown bundle (plugins/<name>)
+  const dirBundleRel = path.join("plugins", expectedName);
+  const dirBundleManifest = path.join(root, dirBundleRel, ".claude-plugin", "plugin.json");
+  if (fs.existsSync(dirBundleManifest)) {
+    try {
+      const dirData = JSON.parse(fs.readFileSync(dirBundleManifest, "utf8"));
+      if (dirData.name !== expectedName) {
+        errors.push(`${dirBundleRel}/.claude-plugin/plugin.json: name "${dirData.name}" does not match package.json "${expectedName}"`);
+      }
+      if (dirData.version !== expectedVersion) {
+        errors.push(`${dirBundleRel}/.claude-plugin/plugin.json: version "${dirData.version}" does not match package.json "${expectedVersion}"`);
+      }
+      for (const forbidden of ["bin", "hooks", ".mcp.json", "package.json"]) {
+        if (fs.existsSync(path.join(root, dirBundleRel, forbidden))) {
+          errors.push(`${dirBundleRel}: forbidden entry "${forbidden}" in community directory bundle`);
+        }
+      }
+      checks.push(`claude-directory:plugins/${expectedName}`);
+    } catch (err) {
+      errors.push(`${dirBundleRel}/.claude-plugin/plugin.json: invalid JSON (${err.message})`);
+    }
+  }
+
   const mcpCfgPath = path.join(root, ".mcp.json");
   if (fs.existsSync(mcpCfgPath)) {
     try {
